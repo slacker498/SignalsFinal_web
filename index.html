@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>2-DOF Quarter-Car Suspension — Analysis &amp; Simulator</title>
 
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" integrity="sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG" crossorigin="anonymous" />
-  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js" integrity="sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE" crossorigin="anonymous"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/auto-render.min.js" integrity="sha384-bjyGPfbij8/NDKJhSGZNP/khQVgtHUE5exjm4Ydllo42FwIgYsdLO2lXGmRBf5Mz" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
 
   <style>
     :root {
@@ -388,13 +388,13 @@
         <div class="grid-2">
           <div class="card">
             <div class="section-title">
-              <span>2-DOF Equations &amp; Representation</span>
+              <span>2-DOF Physical Model &amp; Equations</span>
               <div style="display:flex; gap:4px;">
                 <button id="btnMathTF" class="pill-active">Transfer Fn</button>
                 <button id="btnMathSS">State-Space</button>
               </div>
             </div>
-            <canvas id="schematicCanvas" style="height: 175px; margin-bottom: 10px;"></canvas>
+            <canvas id="schematicCanvas" style="height: 230px; margin-bottom: 10px;"></canvas>
 
             <div id="mathTFBlock">
               <div class="math-step">
@@ -439,7 +439,7 @@
                 <option value="body">Zoom: Sprung Body Poles</option>
               </select>
             </div>
-            <canvas id="pzCanvas" style="height: 455px;"></canvas>
+            <canvas id="pzCanvas" style="height: 510px;"></canvas>
           </div>
         </div>
 
@@ -620,7 +620,6 @@
     const state = {
       data: null,
       activeTab: "tab1",
-      mathView: "tf",
       playing: true,
       tCur: 0.0,
       speed: 1.0,
@@ -636,22 +635,27 @@
     // ---------- KATEX HELPERS ----------
     function renderStaticTex() {
       if (window.renderMathInElement) {
-        renderMathInElement(document.body, {
-          delimiters: [
-            { left: "$$", right: "$$", display: true },
-            { left: "$", right: "$", display: false },
-          ],
-          throwOnError: false,
-        });
+        try {
+          window.renderMathInElement(document.body, {
+            delimiters: [
+              { left: "$$", right: "$$", display: true },
+              { left: "$", right: "$", display: false },
+            ],
+            throwOnError: false,
+          });
+        } catch (_) {}
       }
     }
 
     function renderTex(target, tex, displayMode = false) {
+      if (!target) return;
       if (window.katex) {
-        window.katex.render(tex, target, { displayMode, throwOnError: false });
-      } else {
-        target.textContent = tex;
+        try {
+          window.katex.render(tex, target, { displayMode, throwOnError: false });
+          return;
+        } catch (_) {}
       }
+      target.textContent = tex;
     }
 
     // ---------- COMPLEX & POLYNOMIAL SOLVER (DURAND-KERNER) ----------
@@ -708,21 +712,19 @@
         const w = (1.0 / (0.6 + 0.16 * i)) * (0.65 + 0.7 * rand());
         terms.push({ f, phi, w });
       }
-      // Normalize RMS roughly
       const norm = Math.sqrt(terms.reduce((acc, t) => acc + 0.5 * t.w * t.w, 0));
       terms.forEach((t) => (t.w /= norm));
       return terms;
     })();
 
     function makeRoadProfile(profileType, amp, freq, numBumps = 3, t0 = 0.6, stepType = "smooth", roughStd = 0.012) {
-      const omega = 2.0 * Math.pi * freq;
+      const omega = 2.0 * Math.PI * freq;
       const period = 1.0 / freq;
 
       return (t) => {
         const tau = t - t0;
         if (profileType === "rough_bump") {
           if (t < 0 || t > 3.0) return 0.0;
-          // Smooth micro-taper at 0 and 3.0s
           let env = 1.0;
           if (t < 0.05) env = t / 0.05;
           else if (t > 2.95) env = (3.0 - t) / 0.05;
@@ -734,7 +736,6 @@
           }
           rough *= roughStd * 0.68;
 
-          // Main bump centered at t = 1.60 s (width 0.44 s, peak 2A)
           let bump = 0.0;
           const dtBump = t - 1.60;
           if (Math.abs(dtBump) <= 0.22) {
@@ -781,17 +782,13 @@
       const h = sampleDt / subSteps;
 
       const nSamples = Math.round(duration / sampleDt) + 1;
-      // States: zs, zs_dot, zu, zu_dot
       let zs = 0.0, zsDot = 0.0, zu = 0.0, zuDot = 0.0;
-
       const tArr = [], zrArr = [], zsArr = [], zuArr = [], y1Arr = [], y2Arr = [], y3Arr = [];
 
       const derivs = (tVal, s1, s2, u1, u2) => {
         const zr = zrFn(tVal);
         const fSusp = Cs * (s2 - u2) + Ks * (s1 - u1);
-        const ds2 = -fSusp / Ms;
-        const du2 = (fSusp - Ku * (u1 - zr)) / Mu;
-        return [s2, ds2, u2, du2];
+        return [s2, -fSusp / Ms, u2, (fSusp - Ku * (u1 - zr)) / Mu];
       };
 
       for (let i = 0; i < nSamples; i++) {
@@ -803,9 +800,9 @@
         zrArr.push(zrNow);
         zsArr.push(zs);
         zuArr.push(zu);
-        y1Arr.push(zs - zu);     // y1 = Z_s - Z_u (suspension deflection)
-        y2Arr.push(zu - zrNow);  // y2 = Z_u - Z_r (tyre deflection)
-        y3Arr.push(zsDdotNow);   // y3 = Z_s_ddot (body acceleration)
+        y1Arr.push(zs - zu);
+        y2Arr.push(zu - zrNow);
+        y3Arr.push(zsDdotNow);
 
         if (i < nSamples - 1) {
           let tSub = tCur;
@@ -837,7 +834,6 @@
       const h = sampleDt / subSteps;
 
       const nSamples = Math.round(duration / sampleDt) + 1;
-      // Exact ICs for Zr(t) = delta(t): zu_dot(0+) = Ku / Mu
       let zs = 0.0, zsDot = 0.0, zu = 0.0, zuDot = Ku / Mu;
       const tArr = [], hsArr = [], huArr = [];
 
@@ -866,7 +862,7 @@
       return { t: tArr, hs: hsArr, hu: huArr };
     }
 
-    // ---------- METRICS & ANALYSIS COMPUTATION ----------
+    // ---------- METRICS & FULL ANALYSIS ----------
     function computeUnitStepMetrics(sim) {
       const t = sim.t, zs = sim.zs;
       const peakVal = Math.max(...zs);
@@ -948,10 +944,8 @@
       const Cc = 2.0 * Math.sqrt(Ks * Ms);
       const zeta = Cs / Cc;
       const regime = zeta === 0 ? "Undamped" : zeta < 1 ? "Underdamped" : Math.abs(zeta - 1) < 1e-3 ? "Critically Damped" : "Overdamped";
-      const wsApprox = Math.sqrt(Ks / Ms);
-      const fsApprox = wsApprox / (2 * Math.PI);
+      const fsApprox = Math.sqrt(Ks / Ms) / (2 * Math.PI);
 
-      // 4th-order denominator D(s) = a4*s^4 + a3*s^3 + a2*s^2 + a1*s + a0
       const a4 = Ms * Mu;
       const a3 = Cs * (Ms + Mu);
       const a2 = Ks * (Ms + Mu) + Ms * Ku;
@@ -962,7 +956,6 @@
       const fuMode = Math.hypot(poles[2].re, poles[2].im) / (2 * Math.PI);
       const zeroHs = Cs > 1e-9 ? -Ks / Cs : null;
 
-      // Frequency response 0.1 Hz .. 24 Hz
       const fMax = Math.max(22, Math.ceil(fuMode * 1.8));
       const freqResp = { f: [], magHs: [], magGu: [] };
       for (let i = 0; i < 180; i++) {
@@ -972,16 +965,13 @@
         const denRe = a4 * w4 - a2 * w2 + a0;
         const denIm = -a3 * w2 * w + a1 * w;
         const denAbs = Math.max(Math.hypot(denRe, denIm), 1e-12);
-        const hsAbs = Math.hypot(Ku * Ks, Ku * Cs * w) / denAbs;
-        const guAbs = Math.hypot(Ku * (Ks - Ms * w2), Ku * Cs * w) / denAbs;
         freqResp.f.push(f);
-        freqResp.magHs.push(hsAbs);
-        freqResp.magGu.push(guAbs);
+        freqResp.magHs.push(Math.hypot(Ku * Ks, Ku * Cs * w) / denAbs);
+        freqResp.magGu.push(Math.hypot(Ku * (Ks - Ms * w2), Ku * Cs * w) / denAbs);
       }
 
       const p = { Ms, Mu, Ks, Cs, Ku, amp, freq, numBumps, roughStd, Cc, zeta, regime, fsApprox, fsMode, fuMode };
 
-      // Road profiles (Tab 4)
       const profiles = {
         rough_bump: simulate2DOF(p, "rough_bump", 7.0, 0.01, 0.0, "smooth"),
         single_bump: simulate2DOF(p, "single_bump", 4.5, 0.01, 0.6, "smooth"),
@@ -997,7 +987,6 @@
         continuous: computeProfileMetrics(profiles.continuous, "continuous", amp, 0.6),
       };
 
-      // Unit Step & Impulse (Tab 2)
       const pUnit = { ...p, amp: 0.5 };
       const uStepIdeal = simulate2DOF(pUnit, "step", 5.0, 0.01, 0.0, "ideal");
       const uStepIdealLong = simulate2DOF(pUnit, "step", 12.0, 0.015, 0.0, "ideal");
@@ -1005,14 +994,13 @@
       const uStepSmoothLong = simulate2DOF(pUnit, "step", 12.0, 0.015, 0.0, "smooth");
       const uImpulse = simulate2DOFImpulse(p, 5.0, 0.01);
 
-      // Tab 3 Damping Studies
       const stepZetas = [0.20, 0.35, 0.70, 1.0, 1.30];
       const stepOverlays = stepZetas.map((z) => {
         const sim = simulate2DOF({ ...p, Cs: z * Cc, amp: 0.5 }, "step", 4.5, 0.015, 0.2, "ideal");
         return { zeta: z, label: `ζ=${z.toFixed(2)}`, isCur: false, t: sim.t, zs: sim.zs, zr: sim.zr };
       });
       stepOverlays.push({
-        zeta, label: `Current`, isCur: true,
+        zeta, label: "Current", isCur: true,
         t: stepOverlays[0].t,
         zs: simulate2DOF({ ...p, amp: 0.5 }, "step", 4.5, 0.015, 0.2, "ideal").zs,
         zr: stepOverlays[0].zr
@@ -1028,7 +1016,6 @@
         roughOverlays.push({ zeta, label: `Cur (${zeta.toFixed(2)})`, isCur: true, t: simCur.t, zs: simCur.zs, zr: simCur.zr });
       }
 
-      // Sweep zeta 0.05 .. 2.00 for Overshoot & Settling Time
       const sweep = { zeta: [], osPct: [], stepTs: [], bumpTs: [] };
       for (let i = 0; i < 40; i++) {
         const zv = Number((0.05 + 0.05 * i).toFixed(2));
@@ -1091,7 +1078,6 @@
       renderTex(el("t1Zero"), tf.zeroHs !== null ? `s_z = ${tf.zeroHs.toFixed(2)}` : `\\text{None } (C_s=0)`);
       renderTex(el("t1Ccrit"), `${p.Cc.toFixed(0)}\\text{ N}\\cdot\\text{s/m}`);
 
-      // Live H(s) normalized to monic D(s)
       const b1 = (p.Ku * p.Cs) / tf.a4, b0 = (p.Ku * p.Ks) / tf.a4;
       const c3 = tf.a3 / tf.a4, c2 = tf.a2 / tf.a4, c1 = tf.a1 / tf.a4, c0 = tf.a0 / tf.a4;
       renderTex(
@@ -1100,7 +1086,6 @@
         true
       );
 
-      // Live State-Space matrices
       const ksMs = (p.Ks / p.Ms).toFixed(1), csMs = (p.Cs / p.Ms).toFixed(2);
       const ksMu = (p.Ks / p.Mu).toFixed(1), csMu = (p.Cs / p.Mu).toFixed(2), kuMu = (p.Ku / p.Mu).toFixed(1);
       renderTex(
@@ -1114,7 +1099,6 @@
         true
       );
 
-      // Tab 2 KPIs
       const stepKey = el("tab2StepType").value === "ideal" ? "ideal" : "smooth";
       const sm = state.data.stepImpulse[stepKey].metrics;
       el("t2Rise").textContent = sm.riseTime !== null ? `${sm.riseTime.toFixed(3)} s` : "—";
@@ -1123,7 +1107,6 @@
       el("t2Ts").textContent = sm.settled ? `${sm.ts.toFixed(2)} s` : `>${sm.ts.toFixed(1)} s`;
       renderTex(el("t2ImpInit"), `\\dot{Z}_u(0^+) = ${(p.Ku / p.Mu).toFixed(0)}\\text{ m/s}^2\\cdot\\text{s}`);
 
-      // Tab 4 duration & KPIs
       const dur = state.viewMode === "rough_bump" ? 7.0 : 4.5;
       el("timeScrub").max = dur.toFixed(1);
       if (state.tCur > dur) state.tCur = 0;
@@ -1192,7 +1175,9 @@
     function setupCanvas(canvas) {
       const dpr = window.devicePixelRatio || 1;
       const rect = canvas.getBoundingClientRect();
-      const w = Math.max(100, Math.floor(rect.width)), h = Math.max(100, Math.floor(rect.height));
+      const parentW = canvas.parentElement ? canvas.parentElement.clientWidth - 28 : 600;
+      const w = Math.max(120, Math.floor(rect.width > 10 ? rect.width : parentW));
+      const h = Math.max(120, Math.floor(rect.height > 10 ? rect.height : parseInt(canvas.style.height, 10) || 260));
       if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
         canvas.width = Math.floor(w * dpr);
         canvas.height = Math.floor(h * dpr);
@@ -1204,7 +1189,7 @@
 
     function drawSpring(ctx, px, yBottom, yTop, color = "#e04f3d", coils = 6, amp = 7) {
       const totalH = yBottom - yTop, lead = Math.min(6, totalH * 0.14), bodyH = totalH - 2 * lead;
-      ctx.strokeStyle = color; ctx.lineWidth = 1.6; ctx.lineJoin = "round";
+      ctx.strokeStyle = color; ctx.lineWidth = 1.7; ctx.lineJoin = "round";
       ctx.beginPath(); ctx.moveTo(px, yBottom); ctx.lineTo(px, yBottom - lead);
       const step = bodyH / (coils * 2);
       for (let i = 0; i < coils * 2; i++) {
@@ -1234,48 +1219,88 @@
       ctx.fillRect(px - cylW / 2 + 2, pistonY - 2, cylW - 4, 4);
     }
 
+    function drawCoordArrow(ctx, xStart, yCenter, label) {
+      const xEnd = xStart + 28;
+      const yTip = yCenter - 22;
+      ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(xStart, yCenter);
+      ctx.lineTo(xEnd, yCenter);
+      ctx.lineTo(xEnd, yTip);
+      ctx.moveTo(xEnd - 4, yTip + 6);
+      ctx.lineTo(xEnd, yTip);
+      ctx.lineTo(xEnd + 4, yTip + 6);
+      ctx.stroke();
+      ctx.fillStyle = "#0f172a"; ctx.font = "italic 600 12px Georgia, serif"; ctx.textAlign = "left";
+      ctx.fillText(label, xEnd + 5, yTip + 6);
+    }
+
     function drawSchematic() {
       const { ctx, w, h } = setupCanvas(el("schematicCanvas"));
       ctx.clearRect(0, 0, w, h);
-      const cx = w * 0.44;
+      const cx = w * 0.49;
 
-      // Road line
-      ctx.strokeStyle = "#475569"; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(cx - 75, h - 14); ctx.lineTo(cx + 75, h - 14); ctx.stroke();
+      const yRoad = h - 22;
+      const yWheelBot = h - 72;
+      const yWheelTop = h - 102;
+      const yWheelMid = (yWheelBot + yWheelTop) / 2;
+      const yBodyTop = 14;
+      const yBodyBot = 52;
+
+      // Wavy road profile (matches PDF Page 3)
+      ctx.strokeStyle = "#64748b"; ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      for (let rx = cx - 80; rx <= cx + 80; rx += 4) {
+        const ry = yRoad + 3 * Math.sin((rx - cx) * 0.11);
+        rx === cx - 80 ? ctx.moveTo(rx, ry) : ctx.lineTo(rx, ry);
+      }
+      ctx.stroke();
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath(); ctx.arc(cx, yRoad, 3.2, 0, Math.PI * 2); ctx.fill();
+
+      // Wheel / Tyre outer circle
+      ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(cx, yWheelMid + 6, 36, 0, Math.PI * 2); ctx.stroke();
 
       // Tyre spring Ku
-      drawSpring(ctx, cx, h - 14, h - 50, "#475569", 4, 6);
+      drawSpring(ctx, cx, yRoad, yWheelBot, "#475569", 5, 7);
 
-      // Unsprung mass Mu (with subtle wheel outline like PDF p.3)
-      ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.arc(cx, h - 62, 26, 0, Math.PI * 2); ctx.stroke();
+      // Unsprung mass Mu
+      ctx.fillStyle = "#cbd5e1"; ctx.strokeStyle = "#334155"; ctx.lineWidth = 1.4;
+      ctx.fillRect(cx - 34, yWheelTop, 68, yWheelBot - yWheelTop);
+      ctx.strokeRect(cx - 34, yWheelTop, 68, yWheelBot - yWheelTop);
+      ctx.fillStyle = "#0f172a"; ctx.font = "italic 700 13px Georgia, serif"; ctx.textAlign = "center";
+      ctx.fillText("Mᵤ", cx, yWheelMid + 5);
 
-      ctx.fillStyle = "#94a3b8"; ctx.strokeStyle = "#475569"; ctx.lineWidth = 1.3;
-      ctx.fillRect(cx - 32, h - 74, 64, 24);
-      ctx.strokeRect(cx - 32, h - 74, 64, 24);
-      ctx.fillStyle = "#fff"; ctx.font = "italic 700 13px Georgia, serif"; ctx.textAlign = "center";
-      ctx.fillText("Mᵤ", cx, h - 58);
-
-      // Suspension Ks & Cs
-      drawSpring(ctx, cx - 20, h - 74, 44, "#dc2626", 5, 6);
-      drawDamper(ctx, cx + 20, h - 74, 44, h - 118);
+      // Suspension spring Ks & damper Cs
+      drawSpring(ctx, cx - 22, yWheelTop, yBodyBot, "#dc2626", 6, 7);
+      drawDamper(ctx, cx + 22, yWheelTop, yBodyBot, yWheelTop - yBodyBot);
 
       // Sprung mass Ms
-      ctx.fillStyle = "#f2cf43"; ctx.strokeStyle = "#d4a817"; ctx.lineWidth = 1.4;
-      ctx.fillRect(cx - 48, 12, 96, 32);
-      ctx.strokeRect(cx - 48, 12, 96, 32);
-      ctx.fillStyle = "#0f172a"; ctx.fillText("Mₛ", cx, 32);
+      ctx.fillStyle = "#f2cf43"; ctx.strokeStyle = "#b45309"; ctx.lineWidth = 1.5;
+      ctx.fillRect(cx - 54, yBodyTop, 108, yBodyBot - yBodyTop);
+      ctx.strokeRect(cx - 54, yBodyTop, 108, yBodyBot - yBodyTop);
+      ctx.fillStyle = "#0f172a"; ctx.font = "italic 700 14px Georgia, serif"; ctx.textAlign = "center";
+      ctx.fillText("Mₛ", cx, (yBodyTop + yBodyBot) / 2 + 5);
 
-      // Labels
-      ctx.font = "italic 600 12.5px Georgia, serif";
-      ctx.fillStyle = "#dc2626"; ctx.textAlign = "right"; ctx.fillText("Kₛ", cx - 34, 78);
-      ctx.fillStyle = "#2563eb"; ctx.textAlign = "left"; ctx.fillText("Cₛ", cx + 34, 78);
-      ctx.fillStyle = "#475569"; ctx.textAlign = "right"; ctx.fillText("Kᵤ", cx - 14, h - 26);
+      // Coordinate arrows Zs, Zu, Zr (matches PDF Page 3)
+      drawCoordArrow(ctx, cx + 56, (yBodyTop + yBodyBot) / 2, "Zₛ");
+      drawCoordArrow(ctx, cx + 36, yWheelMid, "Zᵤ");
+      drawCoordArrow(ctx, cx + 62, yRoad, "Zᵣ");
 
-      ctx.fillStyle = "#0f172a"; ctx.textAlign = "left";
-      ctx.fillText("↑ Zₛ", cx + 60, 32);
-      ctx.fillText("↑ Zᵤ", cx + 44, h - 58);
-      ctx.fillText("↑ Zᵣ", cx + 80, h - 12);
+      // Clean left-side component callouts
+      ctx.font = "600 11px sans-serif"; ctx.textAlign = "right";
+      ctx.fillStyle = "#475569";
+      ctx.fillText("Sprung mass", cx - 64, (yBodyTop + yBodyBot) / 2 + 3);
+      ctx.fillStyle = "#dc2626";
+      ctx.fillText("Spring Kₛ", cx - 36, (yBodyBot + yWheelTop) / 2 + 3);
+      ctx.fillStyle = "#475569";
+      ctx.fillText("Unsprung Mᵤ", cx - 44, yWheelMid + 3);
+      ctx.fillText("Tyre Kᵤ", cx - 20, (yWheelBot + yRoad) / 2 + 4);
+
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#2563eb";
+      ctx.fillText("Damper Cₛ", cx + 36, (yBodyBot + yWheelTop) / 2 + 3);
     }
 
     function drawPoleZeroMap() {
@@ -1365,12 +1390,10 @@
       ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = "#059669";
       ctx.beginPath(); ctx.moveTo(padL, vPx(1.0)); ctx.lineTo(padL + pw, vPx(1.0)); ctx.stroke(); ctx.restore();
 
-      // |Gu(jw)| dashed purple
       ctx.save(); ctx.setLineDash([5, 3]); ctx.strokeStyle = "#7c3aed"; ctx.lineWidth = 1.9; ctx.beginPath();
       fArr.forEach((fv, i) => i === 0 ? ctx.moveTo(tPx(fv), vPx(guArr[i])) : ctx.lineTo(tPx(fv), vPx(guArr[i])));
       ctx.stroke(); ctx.restore();
 
-      // |H(jw)| solid blue
       ctx.strokeStyle = "#2563eb"; ctx.lineWidth = 2.3; ctx.beginPath();
       fArr.forEach((fv, i) => i === 0 ? ctx.moveTo(tPx(fv), vPx(hsArr[i])) : ctx.lineTo(tPx(fv), vPx(hsArr[i])));
       ctx.stroke();
@@ -1556,10 +1579,7 @@
       const overlays = state.data.study.roughOverlays;
       const tArr = overlays[0].t, zrArr = overlays[0].zr;
       const tMax = 7.0;
-
-      // Split into top strip (Road Zr) and bottom plot (Body Zs), matching screenshot!
-      const padL = 44, padR = 12;
-      const pw = w - padL - padR;
+      const padL = 44, padR = 12, pw = w - padL - padR;
 
       const drawPanel = (yTop, ph, seriesList, yLabel, isRoad) => {
         let vMin = -0.02, vMax = 0.02;
@@ -1611,7 +1631,6 @@
       }));
       drawPanel(124, h - 146, bodySeries, "Body Zₛ(t) [cm]", false);
 
-      // Legend
       ctx.font = "10.5px sans-serif"; ctx.textAlign = "left";
       let lx = padL;
       overlays.forEach((ov, i) => {
@@ -1755,7 +1774,7 @@
       ctx.stroke();
 
       // Trailing path of Sprung Body Zs(t)
-      ctx.strokeStyle = "#93c5fd"; ctx.lineWidth = 1.6; ctx.beginPath();
+      ctx.strokeStyle = "#60a5fa"; ctx.lineWidth = 1.7; ctx.beginPath();
       let trStarted = false;
       for (let tv = Math.max(0, winLeft); tv <= tCur; tv += 0.01) {
         const zsVal = interpolateAt(prof.t, prof.zs, tv);
@@ -1943,6 +1962,7 @@
         state.activeTab = btn.dataset.tab;
         el(state.activeTab).classList.add("active");
         renderActiveTab();
+        requestAnimationFrame(renderActiveTab);
       });
     });
 
@@ -1983,6 +2003,14 @@
       if (state.data) drawTradeoffChart();
     });
 
+    window.addEventListener("resize", renderActiveTab);
+
+    window.addEventListener("DOMContentLoaded", () => {
+      renderStaticTex();
+      runFullAnalysis();
+      requestAnimationFrame(tick);
+    });
+
     function tick(ts) {
       if (state.lastFrameTs === null) state.lastFrameTs = ts;
       const dtReal = Math.min(0.05, (ts - state.lastFrameTs) / 1000.0);
@@ -1998,14 +2026,6 @@
       }
       requestAnimationFrame(tick);
     }
-
-    window.addEventListener("resize", renderActiveTab);
-
-    window.addEventListener("DOMContentLoaded", () => {
-      renderStaticTex();
-      runFullAnalysis();
-      requestAnimationFrame(tick);
-    });
   </script>
 </body>
 </html>
