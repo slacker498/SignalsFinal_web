@@ -1,0 +1,2011 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2-DOF Quarter-Car Suspension — Analysis &amp; Simulator</title>
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" integrity="sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js" integrity="sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/auto-render.min.js" integrity="sha384-bjyGPfbij8/NDKJhSGZNP/khQVgtHUE5exjm4Ydllo42FwIgYsdLO2lXGmRBf5Mz" crossorigin="anonymous"></script>
+
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --panel: #ffffff;
+      --navy: #0f172a;
+      --navy-soft: #1e293b;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #2563eb;
+      --danger: #dc2626;
+      --success: #059669;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+    }
+
+    header {
+      background: var(--navy);
+      color: #fff;
+      padding: 12px 22px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.2);
+    }
+    header h1 { margin: 0; font-size: 1.06rem; font-weight: 700; }
+
+    .header-badges { display: flex; flex-wrap: wrap; gap: 8px; }
+    .badge {
+      background: var(--navy-soft);
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 0.79rem;
+      color: #e2e8f0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 285px 1fr;
+      gap: 16px;
+      padding: 16px 20px;
+      max-width: 1560px;
+      margin: 0 auto;
+    }
+    @media (max-width: 1040px) { .layout { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+
+    .sidebar { display: flex; flex-direction: column; gap: 14px; align-self: start; }
+
+    .section-title {
+      font-size: 0.77rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin: 0 0 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .control-group { margin-bottom: 9px; }
+    .control-group:last-child { margin-bottom: 0; }
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.81rem;
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+    .control-header input[type="number"] {
+      width: 78px;
+      padding: 3px 6px;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      font-size: 0.79rem;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    button {
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--text);
+      padding: 6px 9px;
+      border-radius: 6px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    button:hover { background: #e2e8f0; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.primary:hover { background: #1d4ed8; }
+    button.pill-active { background: #dbeafe; border-color: var(--accent); color: var(--accent); }
+
+    select {
+      padding: 4px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.79rem;
+      background: #fff;
+    }
+
+    .main-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+    .tabs-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px;
+    }
+    .tab-btn {
+      flex: 1 1 170px;
+      text-align: center;
+      padding: 8px 12px;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+    .tab-btn:hover { background: #f1f5f9; color: var(--text); }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 1px 4px rgba(37, 99, 235, 0.25);
+    }
+
+    .tab-panel { display: none; flex-direction: column; gap: 14px; }
+    .tab-panel.active { display: flex; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    @media (max-width: 920px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .kpi-label { font-size: 0.72rem; color: var(--muted); font-weight: 700; text-transform: uppercase; }
+    .kpi-val { font-size: 0.98rem; font-weight: 700; margin-top: 3px; font-variant-numeric: tabular-nums; }
+    .kpi-sub { font-size: 0.73rem; color: var(--muted); margin-top: 2px; }
+
+    .math-step {
+      background: #f8fafc;
+      border-left: 3px solid var(--accent);
+      padding: 8px 11px;
+      border-radius: 0 6px 6px 0;
+      margin-bottom: 8px;
+    }
+    .math-step:last-child { margin-bottom: 0; }
+    .math-step-title {
+      font-weight: 700;
+      color: #334155;
+      font-size: 0.73rem;
+      text-transform: uppercase;
+      margin-bottom: 2px;
+    }
+    .math-eq { overflow-x: auto; padding: 2px 0; font-size: 0.89rem; }
+    .katex-display { margin: 0.28em 0 !important; }
+
+    .callout {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e3a8a;
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 0.81rem;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 10px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .toolbar-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+    canvas { display: block; width: 100%; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+    th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid #e2e8f0; }
+    th { background: #f8fafc; color: var(--muted); font-size: 0.72rem; text-transform: uppercase; }
+
+    details summary { cursor: pointer; font-size: 0.81rem; font-weight: 700; color: var(--accent); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>2-DOF Quarter-Car Suspension Analyzer</h1>
+    <div class="header-badges">
+      <div class="badge" id="hdrZeta">$\zeta = 0.350$</div>
+      <div class="badge" id="hdrRegime">Underdamped</div>
+      <div class="badge" id="hdrFs">$f_s = 1.16\text{ Hz}$</div>
+      <div class="badge" id="hdrFu">$f_u = 11.4\text{ Hz}$</div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="card">
+        <div class="section-title">
+          <span>2-DOF Parameters</span>
+          <button id="btnResetDefaults">Defaults</button>
+        </div>
+
+        <div class="control-group">
+          <div class="control-header">
+            <label for="msRange">Sprung Mass $M_s$ (kg)</label>
+            <input type="number" id="msNum" min="50" max="1500" step="10" value="300" />
+          </div>
+          <input type="range" id="msRange" min="100" max="800" step="10" value="300" />
+        </div>
+
+        <div class="control-group">
+          <div class="control-header">
+            <label for="muRange">Unsprung Mass $M_u$ (kg)</label>
+            <input type="number" id="muNum" min="10" max="200" step="2" value="40" />
+          </div>
+          <input type="range" id="muRange" min="15" max="120" step="2" value="40" />
+        </div>
+
+        <div class="control-group">
+          <div class="control-header">
+            <label for="ksRange">Suspension $K_s$ (N/m)</label>
+            <input type="number" id="ksNum" min="2000" max="150000" step="500" value="16000" />
+          </div>
+          <input type="range" id="ksRange" min="5000" max="80000" step="500" value="16000" />
+        </div>
+
+        <div class="control-group">
+          <div class="control-header">
+            <label for="csRange">Damper $C_s$ (N·s/m)</label>
+            <input type="number" id="csNum" min="0" max="20000" step="25" value="1534" />
+          </div>
+          <input type="range" id="csRange" min="0" max="8000" step="25" value="1534" />
+        </div>
+
+        <div class="control-group">
+          <div class="control-header">
+            <label for="kuRange">Tyre $K_u$ (N/m)</label>
+            <input type="number" id="kuNum" min="40000" max="500000" step="5000" value="190000" />
+          </div>
+          <input type="range" id="kuRange" min="60000" max="350000" step="5000" value="190000" />
+        </div>
+
+        <div class="section-title" style="margin-top: 10px;">$\zeta = \frac{C_s}{2\sqrt{K_s M_s}}$ Presets</div>
+        <div class="preset-grid">
+          <button class="zeta-preset" data-zeta="0.20">Under ($0.20$)</button>
+          <button class="zeta-preset" data-zeta="0.35">Comfort ($0.35$)</button>
+          <button class="zeta-preset" data-zeta="0.70">Optimal ($0.70$)</button>
+          <button class="zeta-preset" data-zeta="1.0">Critical ($1.0$)</button>
+          <button class="zeta-preset" data-zeta="1.30">Over ($1.30$)</button>
+          <button class="zeta-preset" data-zeta="0.05">Low ($0.05$)</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">
+          <span>Road Input $Z_r(t)$</span>
+          <button id="btnResonance" class="primary">Match $f = f_s$</button>
+        </div>
+
+        <div class="control-group">
+          <div class="control-header">
+            <label for="ampRange">Bump Amp $A$ (m)</label>
+            <input type="number" id="ampNum" min="0.005" max="0.20" step="0.0025" value="0.0425" />
+          </div>
+          <input type="range" id="ampRange" min="0.01" max="0.12" step="0.0025" value="0.0425" />
+          <div class="kpi-sub" id="peakBumpSub">$2A = 8.50\text{ cm}$</div>
+        </div>
+
+        <div class="control-group">
+          <div class="control-header">
+            <label for="roughRange">Roughness $\sigma_r$ (cm)</label>
+            <input type="number" id="roughNum" min="0" max="4" step="0.1" value="1.2" />
+          </div>
+          <input type="range" id="roughRange" min="0" max="3.0" step="0.1" value="1.2" />
+        </div>
+
+        <div class="control-group">
+          <div class="control-header">
+            <label for="freqRange">Bump Freq $f$ (Hz)</label>
+            <input type="number" id="freqNum" min="0.2" max="15" step="0.01" value="1.16" />
+          </div>
+          <input type="range" id="freqRange" min="0.3" max="12.0" step="0.01" value="1.16" />
+          <div class="kpi-sub" id="freqRatioSub">$f / f_s = 1.00$</div>
+        </div>
+
+        <div class="control-group">
+          <div class="control-header">
+            <label for="bumpsRange">Multi-Bump $N$</label>
+            <input type="number" id="bumpsNum" min="1" max="8" step="1" value="3" />
+          </div>
+          <input type="range" id="bumpsRange" min="1" max="6" step="1" value="3" />
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN TABBED WORKSPACE -->
+    <main class="main-col">
+      <nav class="tabs-bar" role="tablist">
+        <button class="tab-btn active" data-tab="tab1">1. Model, $H(s)$, State-Space &amp; Poles</button>
+        <button class="tab-btn" data-tab="tab2">2. Step &amp; Impulse Response</button>
+        <button class="tab-btn" data-tab="tab3">3. Damping: Overshoot, Settling &amp; Road</button>
+        <button class="tab-btn" data-tab="tab4">4. Road-Bump Ride</button>
+      </nav>
+
+      <!-- TAB 1 -->
+      <section id="tab1" class="tab-panel active">
+        <div class="kpi-row">
+          <div class="kpi">
+            <div class="kpi-label">Sprung Body Mode</div>
+            <div class="kpi-val" id="t1BodyMode">—</div>
+            <div class="kpi-sub" id="t1BodyPole">—</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Wheel-Hop Mode</div>
+            <div class="kpi-val" id="t1WheelMode">—</div>
+            <div class="kpi-sub" id="t1WheelPole">—</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">$H(s)$ Zero ($s_z$)</div>
+            <div class="kpi-val" id="t1Zero">—</div>
+            <div class="kpi-sub">$s_z = -K_s / C_s$</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Critical Damping $C_c$</div>
+            <div class="kpi-val" id="t1Ccrit">—</div>
+            <div class="kpi-sub">$C_c = 2\sqrt{K_s M_s}$</div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="section-title">
+              <span>2-DOF Equations &amp; Representation</span>
+              <div style="display:flex; gap:4px;">
+                <button id="btnMathTF" class="pill-active">Transfer Fn</button>
+                <button id="btnMathSS">State-Space</button>
+              </div>
+            </div>
+            <canvas id="schematicCanvas" style="height: 175px; margin-bottom: 10px;"></canvas>
+
+            <div id="mathTFBlock">
+              <div class="math-step">
+                <div class="math-step-title">1. Equations of Motion</div>
+                <div class="math-eq">$$M_s\ddot{Z}_s + C_s(\dot{Z}_s - \dot{Z}_u) + K_s(Z_s - Z_u) = 0$$</div>
+                <div class="math-eq">$$M_u\ddot{Z}_u + C_s(\dot{Z}_u - \dot{Z}_s) + K_s(Z_u - Z_s) + K_u(Z_u - Z_r) = 0$$</div>
+              </div>
+
+              <div class="math-step">
+                <div class="math-step-title">2. Transfer Functions $G_u(s)$ &amp; $H(s)$</div>
+                <div class="math-eq">$$G_u(s) = \frac{Z_u(s)}{Z_r(s)} = \frac{K_u(M_s s^2 + C_s s + K_s)}{D(s)}, \quad H(s) = \frac{Z_s(s)}{Z_r(s)} = \frac{K_u(C_s s + K_s)}{D(s)}$$</div>
+                <div class="math-eq">$$D(s) = M_s M_u s^4 + C_s(M_s+M_u)s^3 + [K_s(M_s+M_u)+M_s K_u]s^2 + C_s K_u s + K_s K_u$$</div>
+              </div>
+
+              <div class="math-step" style="border-left-color: var(--success);">
+                <div class="math-step-title">3. Numerical $H(s)$</div>
+                <div class="math-eq" id="hsLiveTex"></div>
+              </div>
+            </div>
+
+            <div id="mathSSBlock" style="display:none;">
+              <div class="math-step">
+                <div class="math-step-title">State Variables &amp; Outputs</div>
+                <div class="math-eq">$$Z_1 = Z_s - Z_u,\;\; Z_2 = \dot{Z}_s,\;\; Z_3 = Z_u - Z_r,\;\; Z_4 = \dot{Z}_u \quad|\quad Y = \begin{bmatrix} Z_1 &amp; Z_3 &amp; \ddot{Z}_s \end{bmatrix}^T$$</div>
+              </div>
+              <div class="math-step">
+                <div class="math-step-title">State Equation $\dot{Z} = AZ + B\dot{Z}_r$ (Live)</div>
+                <div class="math-eq" id="ssALiveTex"></div>
+              </div>
+              <div class="math-step" style="border-left-color: var(--success);">
+                <div class="math-step-title">Output Equation $Y = CZ + D\dot{Z}_r$ (Live)</div>
+                <div class="math-eq" id="ssCLiveTex"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="section-title">
+              <span>$s$-Plane Pole-Zero Map</span>
+              <select id="pzZoomSel">
+                <option value="all" selected>All 4 Poles (Body + Wheel)</option>
+                <option value="body">Zoom: Sprung Body Poles</option>
+              </select>
+            </div>
+            <canvas id="pzCanvas" style="height: 455px;"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-title">Frequency Response $|H(j\omega)|$ &amp; $|G_u(j\omega)|$</div>
+          <canvas id="bodeCanvas" style="height: 225px;"></canvas>
+        </div>
+      </section>
+
+      <!-- TAB 2 -->
+      <section id="tab2" class="tab-panel">
+        <div class="card" style="padding: 10px 14px;">
+          <div class="toolbar" style="margin-bottom: 0; padding-bottom: 0; border-bottom: none;">
+            <div class="toolbar-group">
+              <strong style="font-size: 0.82rem;">Input $Z_r(t)$:</strong>
+              <select id="tab2StepType">
+                <option value="ideal" selected>Ideal Unit Step u(t)</option>
+                <option value="smooth">Smooth Curb Step</option>
+              </select>
+            </div>
+            <span style="font-size: 0.8rem; color: var(--muted);">Normalized to $1\text{ m}$ input</span>
+          </div>
+        </div>
+
+        <div class="kpi-row">
+          <div class="kpi">
+            <div class="kpi-label">Body Rise Time ($T_r$)</div>
+            <div class="kpi-val" id="t2Rise">—</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Body Peak ($Z_{s,\max}, T_p$)</div>
+            <div class="kpi-val" id="t2Peak">—</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Body Overshoot ($M_p$)</div>
+            <div class="kpi-val" id="t2OS">—</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">2% Settling ($T_s$)</div>
+            <div class="kpi-val" id="t2Ts">—</div>
+            <div class="kpi-sub" id="t2ImpInit">—</div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="section-title">Unit Step Response — $Z_s(t)$ &amp; $Z_u(t)$</div>
+            <canvas id="unitStepCanvas" style="height: 300px;"></canvas>
+          </div>
+          <div class="card">
+            <div class="section-title">Unit Impulse Response — $h_s(t)$ &amp; $h_u(t)$</div>
+            <canvas id="unitImpulseCanvas" style="height: 300px;"></canvas>
+          </div>
+        </div>
+
+        <div class="callout">
+          <strong>2-DOF Coupling &amp; Zero Effect:</strong> An impulse $Z_r = \delta(t)$ excites the wheel velocity immediately ($\dot{Z}_u(0^+) = K_u/M_u$), which filters through $C_s$ and $K_s$ to move the sprung mass smoothly ($h_s(0^+) = 0$). Because $H(s)$ has a zero at $-K_s/C_s$, step overshoot remains even for $\zeta \ge 1$.
+        </div>
+      </section>
+
+      <!-- TAB 3 -->
+      <section id="tab3" class="tab-panel">
+        <div class="grid-2">
+          <div class="card">
+            <div class="section-title">Step Response $Z_s(t)$ vs. $\zeta$</div>
+            <canvas id="stepStudyCanvas" style="height: 295px;"></canvas>
+          </div>
+          <div class="card">
+            <div class="section-title">Rough Road + Bump ($0\text{–}7\text{ s}$) — $\zeta \in \{0.20, 0.70, 1.30\}$</div>
+            <canvas id="roughCompareCanvas" style="height: 295px;"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-title">Overshoot ($M_p$) &amp; Settling Time ($T_s$) vs. $\zeta$</div>
+          <canvas id="tradeoffCanvas" style="height: 270px; cursor: crosshair;"></canvas>
+        </div>
+
+        <div class="kpi-row">
+          <div class="kpi">
+            <div class="kpi-label">$\zeta &lt; 1$ (Underdamped)</div>
+            <div class="kpi-sub" style="color: var(--text);">Lower bump peak shock, but rings longer after the bump.</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">$\zeta \approx 0.70$ (Optimal)</div>
+            <div class="kpi-sub" style="color: var(--text);">Fastest settling $T_s$ with balanced bump isolation.</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">$\zeta &gt; 1$ (Overdamped)</div>
+            <div class="kpi-sub" style="color: var(--text);">Stiffer coupling ($C_s$ large) transmits a higher peak on sharp bumps.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4 -->
+      <section id="tab4" class="tab-panel">
+        <div class="card">
+          <div class="toolbar">
+            <div class="toolbar-group">
+              <button id="btnPlayPause" class="primary">Pause</button>
+              <button id="btnRestart">Restart</button>
+              <select id="viewModeSel">
+                <option value="rough_bump" selected>Rough Road + Bump (0–7s)</option>
+                <option value="single_bump">Single Road Bump</option>
+                <option value="multi_bump">Multiple Road Bumps</option>
+                <option value="step">Step Curb Profile</option>
+                <option value="continuous">Continuous Sinusoid</option>
+                <option value="all">Compare 4 Base Profiles (2×2)</option>
+              </select>
+              <select id="speedSel">
+                <option value="0.25">0.25×</option>
+                <option value="0.5">0.5×</option>
+                <option value="1" selected>1.0×</option>
+                <option value="1.5">1.5×</option>
+                <option value="2">2.0×</option>
+              </select>
+            </div>
+            <div class="toolbar-group" style="font-size: 0.8rem; font-variant-numeric: tabular-nums;">
+              <span>$t =$ <strong id="curTimeTxt">0.00</strong> s</span>
+              <input type="range" id="timeScrub" min="0" max="7.0" step="0.01" value="0" style="width: 145px;" />
+            </div>
+          </div>
+
+          <canvas id="animCanvas" style="height: 390px; border: 1px solid #e2e8f0; border-radius: 8px;"></canvas>
+
+          <div class="math-step" style="margin-top: 10px; margin-bottom: 0;">
+            <div class="math-step-title">Active Road Input $Z_r(t)$</div>
+            <div class="math-eq" id="t4InputFormula"></div>
+          </div>
+        </div>
+
+        <div class="kpi-row">
+          <div class="kpi">
+            <div class="kpi-label">Peak Body $Z_{s,\max}$</div>
+            <div class="kpi-val" id="t4PeakDisp">—</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Susp. Deflection $y_1 = |Z_s - Z_u|$</div>
+            <div class="kpi-val" id="t4SuspTravel">—</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Tyre Deflection $y_2 = |Z_u - Z_r|$</div>
+            <div class="kpi-val" id="t4TyreTravel">—</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Body Accel $y_3 = \ddot{Z}_s$ (Peak/RMS)</div>
+            <div class="kpi-val" id="t4Accel">—</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <details>
+            <summary>All-Profile Metrics Table</summary>
+            <div style="overflow-x: auto; margin-top: 10px;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Profile</th>
+                    <th>$Z_{s,\max}$ (cm)</th>
+                    <th>$Z_{u,\max}$ (cm)</th>
+                    <th>Max $|y_1|$ (cm)</th>
+                    <th>Max $|y_2|$ (cm)</th>
+                    <th>$T_s$ (s)</th>
+                    <th>Peak $|\ddot{Z}_s|$ (m/s²)</th>
+                    <th>RMS $\ddot{Z}_s$ (m/s²)</th>
+                  </tr>
+                </thead>
+                <tbody id="metricsBody"></tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const state = {
+      data: null,
+      activeTab: "tab1",
+      mathView: "tf",
+      playing: true,
+      tCur: 0.0,
+      speed: 1.0,
+      lastFrameTs: null,
+      viewMode: "rough_bump",
+      debounceTimer: null,
+      hoverTradeoffIdx: null,
+    };
+
+    const COLORS = ["#2563eb", "#f59e0b", "#10b981", "#8b5cf6", "#ec4899"];
+    const el = (id) => document.getElementById(id);
+
+    // ---------- KATEX HELPERS ----------
+    function renderStaticTex() {
+      if (window.renderMathInElement) {
+        renderMathInElement(document.body, {
+          delimiters: [
+            { left: "$$", right: "$$", display: true },
+            { left: "$", right: "$", display: false },
+          ],
+          throwOnError: false,
+        });
+      }
+    }
+
+    function renderTex(target, tex, displayMode = false) {
+      if (window.katex) {
+        window.katex.render(tex, target, { displayMode, throwOnError: false });
+      } else {
+        target.textContent = tex;
+      }
+    }
+
+    // ---------- COMPLEX & POLYNOMIAL SOLVER (DURAND-KERNER) ----------
+    const cAdd = (a, b) => ({ re: a.re + b.re, im: a.im + b.im });
+    const cSub = (a, b) => ({ re: a.re - b.re, im: a.im - b.im });
+    const cMul = (a, b) => ({ re: a.re * b.re - a.im * b.im, im: a.re * b.im + a.im * b.re });
+    const cDiv = (a, b) => {
+      const d = Math.max(b.re * b.re + b.im * b.im, 1e-30);
+      return { re: (a.re * b.re + a.im * b.im) / d, im: (a.im * b.re - a.re * b.im) / d };
+    };
+
+    function solveQuarticPoles(a4, a3, a2, a1, a0) {
+      const c3 = a3 / a4, c2 = a2 / a4, c1 = a1 / a4, c0 = a0 / a4;
+      const evalP = (z) => {
+        let p = cAdd(z, { re: c3, im: 0 });
+        p = cAdd(cMul(p, z), { re: c2, im: 0 });
+        p = cAdd(cMul(p, z), { re: c1, im: 0 });
+        p = cAdd(cMul(p, z), { re: c0, im: 0 });
+        return p;
+      };
+      const R = Math.max(1.0, Math.pow(Math.abs(c0), 0.25), Math.abs(c3) * 0.5, Math.sqrt(Math.abs(c2)));
+      const roots = [0, 1, 2, 3].map((k) => {
+        const ang = 0.37 + (2 * Math.PI * k) / 4;
+        const scale = R * (0.85 + 0.11 * k);
+        return { re: scale * Math.cos(ang), im: scale * Math.sin(ang) };
+      });
+
+      for (let iter = 0; iter < 90; iter++) {
+        for (let i = 0; i < 4; i++) {
+          let denom = { re: 1, im: 0 };
+          for (let j = 0; j < 4; j++) {
+            if (i !== j) denom = cMul(denom, cSub(roots[i], roots[j]));
+          }
+          roots[i] = cSub(roots[i], cDiv(evalP(roots[i]), denom));
+        }
+      }
+
+      return roots
+        .map((r) => ({ re: r.re, im: Math.abs(r.im) < 1e-4 ? 0 : r.im }))
+        .sort((a, b) => Math.hypot(a.re, a.im) - Math.hypot(b.re, b.im) || b.im - a.im);
+    }
+
+    // ---------- DETERMINISTIC ROUGH ROAD + BUMP GENERATOR ----------
+    const ROUGH_HARMONICS = (() => {
+      let seed = 1337;
+      const rand = () => {
+        seed = (seed * 16807) % 2147483647;
+        return (seed - 1) / 2147483646;
+      };
+      const terms = [];
+      for (let i = 0; i < 24; i++) {
+        const f = 1.6 + i * 1.15 + rand() * 0.4;
+        const phi = rand() * 2 * Math.PI;
+        const w = (1.0 / (0.6 + 0.16 * i)) * (0.65 + 0.7 * rand());
+        terms.push({ f, phi, w });
+      }
+      // Normalize RMS roughly
+      const norm = Math.sqrt(terms.reduce((acc, t) => acc + 0.5 * t.w * t.w, 0));
+      terms.forEach((t) => (t.w /= norm));
+      return terms;
+    })();
+
+    function makeRoadProfile(profileType, amp, freq, numBumps = 3, t0 = 0.6, stepType = "smooth", roughStd = 0.012) {
+      const omega = 2.0 * Math.pi * freq;
+      const period = 1.0 / freq;
+
+      return (t) => {
+        const tau = t - t0;
+        if (profileType === "rough_bump") {
+          if (t < 0 || t > 3.0) return 0.0;
+          // Smooth micro-taper at 0 and 3.0s
+          let env = 1.0;
+          if (t < 0.05) env = t / 0.05;
+          else if (t > 2.95) env = (3.0 - t) / 0.05;
+
+          let rough = 0.0;
+          for (let i = 0; i < ROUGH_HARMONICS.length; i++) {
+            const h = ROUGH_HARMONICS[i];
+            rough += h.w * Math.sin(2.0 * Math.PI * h.f * t + h.phi);
+          }
+          rough *= roughStd * 0.68;
+
+          // Main bump centered at t = 1.60 s (width 0.44 s, peak 2A)
+          let bump = 0.0;
+          const dtBump = t - 1.60;
+          if (Math.abs(dtBump) <= 0.22) {
+            bump = amp * (1.0 + Math.cos((Math.PI * dtBump) / 0.22));
+          }
+          return env * (rough + bump);
+        }
+
+        if (profileType === "step") {
+          if (stepType === "ideal") return tau >= 0.0 ? 2.0 * amp : 0.0;
+          if (tau <= 0.0) return 0.0;
+          if (tau <= 0.5 * period) return amp * (1.0 - Math.cos(omega * tau));
+          return 2.0 * amp;
+        }
+
+        if (profileType === "single_bump") {
+          if (tau >= 0.0 && tau <= period) return amp * (1.0 - Math.cos(omega * tau));
+          return 0.0;
+        }
+
+        if (profileType === "multi_bump") {
+          if (tau >= 0.0 && tau <= numBumps * period) return amp * (1.0 - Math.cos(omega * tau));
+          return 0.0;
+        }
+
+        if (profileType === "continuous") {
+          if (tau >= 0.0) return amp * (1.0 - Math.cos(omega * tau));
+          return 0.0;
+        }
+        return 0.0;
+      };
+    }
+
+    // ---------- 2-DOF RK4 SIMULATOR ----------
+    function simulate2DOF(p, profileType, duration = 4.5, sampleDt = 0.01, t0 = 0.6, stepType = "smooth") {
+      const { Ms, Mu, Ks, Cs, Ku, amp, freq, numBumps, roughStd } = p;
+      const zrFn = makeRoadProfile(profileType, amp, freq, numBumps, t0, stepType, roughStd);
+
+      const ws = Math.sqrt(Ks / Ms);
+      const wu = Math.sqrt((Ks + Ku) / Mu);
+      const maxOmega = Math.max(ws, wu, 2 * Math.PI * freq, 80.0);
+      const maxSubDt = Math.min(0.002, 0.05 / maxOmega);
+      const subSteps = Math.max(1, Math.ceil(sampleDt / maxSubDt));
+      const h = sampleDt / subSteps;
+
+      const nSamples = Math.round(duration / sampleDt) + 1;
+      // States: zs, zs_dot, zu, zu_dot
+      let zs = 0.0, zsDot = 0.0, zu = 0.0, zuDot = 0.0;
+
+      const tArr = [], zrArr = [], zsArr = [], zuArr = [], y1Arr = [], y2Arr = [], y3Arr = [];
+
+      const derivs = (tVal, s1, s2, u1, u2) => {
+        const zr = zrFn(tVal);
+        const fSusp = Cs * (s2 - u2) + Ks * (s1 - u1);
+        const ds2 = -fSusp / Ms;
+        const du2 = (fSusp - Ku * (u1 - zr)) / Mu;
+        return [s2, ds2, u2, du2];
+      };
+
+      for (let i = 0; i < nSamples; i++) {
+        const tCur = i * sampleDt;
+        const zrNow = zrFn(tCur);
+        const zsDdotNow = -(Cs * (zsDot - zuDot) + Ks * (zs - zu)) / Ms;
+
+        tArr.push(Number(tCur.toFixed(4)));
+        zrArr.push(zrNow);
+        zsArr.push(zs);
+        zuArr.push(zu);
+        y1Arr.push(zs - zu);     // y1 = Z_s - Z_u (suspension deflection)
+        y2Arr.push(zu - zrNow);  // y2 = Z_u - Z_r (tyre deflection)
+        y3Arr.push(zsDdotNow);   // y3 = Z_s_ddot (body acceleration)
+
+        if (i < nSamples - 1) {
+          let tSub = tCur;
+          for (let s = 0; s < subSteps; s++) {
+            const k1 = derivs(tSub, zs, zsDot, zu, zuDot);
+            const k2 = derivs(tSub + 0.5 * h, zs + 0.5 * h * k1[0], zsDot + 0.5 * h * k1[1], zu + 0.5 * h * k1[2], zuDot + 0.5 * h * k1[3]);
+            const k3 = derivs(tSub + 0.5 * h, zs + 0.5 * h * k2[0], zsDot + 0.5 * h * k2[1], zu + 0.5 * h * k2[2], zuDot + 0.5 * h * k2[3]);
+            const k4 = derivs(tSub + h, zs + h * k3[0], zsDot + h * k3[1], zu + h * k3[2], zuDot + h * k3[3]);
+
+            zs += (h / 6.0) * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]);
+            zsDot += (h / 6.0) * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]);
+            zu += (h / 6.0) * (k1[2] + 2 * k2[2] + 2 * k3[2] + k4[2]);
+            zuDot += (h / 6.0) * (k1[3] + 2 * k2[3] + 2 * k3[3] + k4[3]);
+            tSub += h;
+          }
+        }
+      }
+
+      return { t: tArr, zr: zrArr, zs: zsArr, zu: zuArr, y1: y1Arr, y2: y2Arr, y3: y3Arr };
+    }
+
+    function simulate2DOFImpulse(p, duration = 5.0, sampleDt = 0.01) {
+      const { Ms, Mu, Ks, Cs, Ku } = p;
+      const ws = Math.sqrt(Ks / Ms);
+      const wu = Math.sqrt((Ks + Ku) / Mu);
+      const maxOmega = Math.max(ws, wu, 80.0);
+      const maxSubDt = Math.min(0.002, 0.05 / maxOmega);
+      const subSteps = Math.max(1, Math.ceil(sampleDt / maxSubDt));
+      const h = sampleDt / subSteps;
+
+      const nSamples = Math.round(duration / sampleDt) + 1;
+      // Exact ICs for Zr(t) = delta(t): zu_dot(0+) = Ku / Mu
+      let zs = 0.0, zsDot = 0.0, zu = 0.0, zuDot = Ku / Mu;
+      const tArr = [], hsArr = [], huArr = [];
+
+      const derivs = (s1, s2, u1, u2) => {
+        const fSusp = Cs * (s2 - u2) + Ks * (s1 - u1);
+        return [s2, -fSusp / Ms, u2, (fSusp - Ku * u1) / Mu];
+      };
+
+      for (let i = 0; i < nSamples; i++) {
+        tArr.push(Number((i * sampleDt).toFixed(4)));
+        hsArr.push(zs);
+        huArr.push(zu);
+        if (i < nSamples - 1) {
+          for (let s = 0; s < subSteps; s++) {
+            const k1 = derivs(zs, zsDot, zu, zuDot);
+            const k2 = derivs(zs + 0.5 * h * k1[0], zsDot + 0.5 * h * k1[1], zu + 0.5 * h * k1[2], zuDot + 0.5 * h * k1[3]);
+            const k3 = derivs(zs + 0.5 * h * k2[0], zsDot + 0.5 * h * k2[1], zu + 0.5 * h * k2[2], zuDot + 0.5 * h * k2[3]);
+            const k4 = derivs(zs + h * k3[0], zsDot + h * k3[1], zu + h * k3[2], zuDot + h * k3[3]);
+            zs += (h / 6.0) * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]);
+            zsDot += (h / 6.0) * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]);
+            zu += (h / 6.0) * (k1[2] + 2 * k2[2] + 2 * k3[2] + k4[2]);
+            zuDot += (h / 6.0) * (k1[3] + 2 * k2[3] + 2 * k3[3] + k4[3]);
+          }
+        }
+      }
+      return { t: tArr, hs: hsArr, hu: huArr };
+    }
+
+    // ---------- METRICS & ANALYSIS COMPUTATION ----------
+    function computeUnitStepMetrics(sim) {
+      const t = sim.t, zs = sim.zs;
+      const peakVal = Math.max(...zs);
+      const peakTime = t[zs.indexOf(peakVal)];
+      const osPct = Math.max(0.0, (peakVal - 1.0) * 100.0);
+
+      const crossing = (target) => {
+        for (let i = 0; i < zs.length - 1; i++) {
+          if ((zs[i] <= target && target <= zs[i + 1]) || (zs[i] >= target && target >= zs[i + 1])) {
+            const dz = zs[i + 1] - zs[i];
+            const frac = Math.abs(dz) > 1e-12 ? (target - zs[i]) / dz : 0;
+            return t[i] + frac * (t[i + 1] - t[i]);
+          }
+        }
+        return null;
+      };
+      const t10 = crossing(0.1), t90 = crossing(0.9);
+      const riseTime = t10 !== null && t90 !== null && t90 >= t10 ? t90 - t10 : null;
+
+      let lastOut = -1;
+      for (let i = zs.length - 1; i >= 0; i--) {
+        if (Math.abs(zs[i] - 1.0) > 0.02) { lastOut = i; break; }
+      }
+      const ts = lastOut === -1 ? 0 : t[lastOut];
+      const settled = lastOut < zs.length - 1;
+      return { riseTime, peakVal, peakTime, osPct, ts, settled };
+    }
+
+    function computeProfileMetrics(sim, profileType, amp, t0 = 0.6) {
+      const t = sim.t, zs = sim.zs, zu = sim.zu, y1 = sim.y1, y2 = sim.y2, y3 = sim.y3;
+      const peakRoad = Math.max(2 * amp, 1e-9);
+      const maxZs = Math.max(...zs), minZs = Math.min(...zs);
+      const maxZu = Math.max(...zu);
+      const maxY1 = Math.max(...y1.map(Math.abs));
+      const maxY2 = Math.max(...y2.map(Math.abs));
+      const peakAcc = Math.max(...y3.map(Math.abs));
+      const rmsAcc = Math.sqrt(y3.reduce((s, v) => s + v * v, 0) / y3.length);
+
+      let osPct = null, ts = null, settled = true;
+      if (profileType === "step") {
+        const yFinal = 2 * amp;
+        osPct = Math.max(0.0, ((maxZs - yFinal) / yFinal) * 100);
+        let lastOut = -1;
+        for (let i = zs.length - 1; i >= 0; i--) {
+          if (t[i] >= t0 && Math.abs(zs[i] - yFinal) > 0.02 * yFinal) { lastOut = i; break; }
+        }
+        if (lastOut !== -1) {
+          settled = lastOut < zs.length - 1;
+          ts = Math.max(0, t[lastOut] - t0);
+        } else ts = 0;
+      } else if (profileType === "single_bump" || profileType === "multi_bump" || profileType === "rough_bump") {
+        const refStart = profileType === "rough_bump" ? 3.0 : t0;
+        osPct = Math.max(0.0, (-minZs / peakRoad) * 100);
+        const tol = 0.02 * peakRoad;
+        let lastOut = -1;
+        for (let i = zs.length - 1; i >= 0; i--) {
+          if (t[i] >= refStart && Math.abs(zs[i]) > tol) { lastOut = i; break; }
+        }
+        if (lastOut !== -1) {
+          settled = lastOut < zs.length - 1;
+          ts = Math.max(0, t[lastOut] - refStart);
+        } else ts = 0;
+      }
+
+      return { maxZs, maxZu, maxY1, maxY2, peakAcc, rmsAcc, osPct, ts, settled, transmissibility: maxZs / peakRoad };
+    }
+
+    function runFullAnalysis() {
+      const Ms = Math.max(20, parseFloat(el("msNum").value) || 300);
+      const Mu = Math.max(5, parseFloat(el("muNum").value) || 40);
+      const Ks = Math.max(1000, parseFloat(el("ksNum").value) || 16000);
+      const Cs = Math.max(0, parseFloat(el("csNum").value) || 0);
+      const Ku = Math.max(10000, parseFloat(el("kuNum").value) || 190000);
+      const amp = Math.max(0.005, parseFloat(el("ampNum").value) || 0.0425);
+      const freq = Math.max(0.2, parseFloat(el("freqNum").value) || 1.16);
+      const roughStd = Math.max(0, (parseFloat(el("roughNum").value) || 0) / 100.0);
+      const numBumps = Math.max(1, parseInt(el("bumpsNum").value, 10) || 3);
+
+      const Cc = 2.0 * Math.sqrt(Ks * Ms);
+      const zeta = Cs / Cc;
+      const regime = zeta === 0 ? "Undamped" : zeta < 1 ? "Underdamped" : Math.abs(zeta - 1) < 1e-3 ? "Critically Damped" : "Overdamped";
+      const wsApprox = Math.sqrt(Ks / Ms);
+      const fsApprox = wsApprox / (2 * Math.PI);
+
+      // 4th-order denominator D(s) = a4*s^4 + a3*s^3 + a2*s^2 + a1*s + a0
+      const a4 = Ms * Mu;
+      const a3 = Cs * (Ms + Mu);
+      const a2 = Ks * (Ms + Mu) + Ms * Ku;
+      const a1 = Cs * Ku;
+      const a0 = Ks * Ku;
+      const poles = solveQuarticPoles(a4, a3, a2, a1, a0);
+      const fsMode = Math.hypot(poles[0].re, poles[0].im) / (2 * Math.PI);
+      const fuMode = Math.hypot(poles[2].re, poles[2].im) / (2 * Math.PI);
+      const zeroHs = Cs > 1e-9 ? -Ks / Cs : null;
+
+      // Frequency response 0.1 Hz .. 24 Hz
+      const fMax = Math.max(22, Math.ceil(fuMode * 1.8));
+      const freqResp = { f: [], magHs: [], magGu: [] };
+      for (let i = 0; i < 180; i++) {
+        const f = 0.1 + ((fMax - 0.1) * i) / 179;
+        const w = 2 * Math.PI * f;
+        const w2 = w * w, w4 = w2 * w2;
+        const denRe = a4 * w4 - a2 * w2 + a0;
+        const denIm = -a3 * w2 * w + a1 * w;
+        const denAbs = Math.max(Math.hypot(denRe, denIm), 1e-12);
+        const hsAbs = Math.hypot(Ku * Ks, Ku * Cs * w) / denAbs;
+        const guAbs = Math.hypot(Ku * (Ks - Ms * w2), Ku * Cs * w) / denAbs;
+        freqResp.f.push(f);
+        freqResp.magHs.push(hsAbs);
+        freqResp.magGu.push(guAbs);
+      }
+
+      const p = { Ms, Mu, Ks, Cs, Ku, amp, freq, numBumps, roughStd, Cc, zeta, regime, fsApprox, fsMode, fuMode };
+
+      // Road profiles (Tab 4)
+      const profiles = {
+        rough_bump: simulate2DOF(p, "rough_bump", 7.0, 0.01, 0.0, "smooth"),
+        single_bump: simulate2DOF(p, "single_bump", 4.5, 0.01, 0.6, "smooth"),
+        multi_bump: simulate2DOF(p, "multi_bump", 4.5, 0.01, 0.6, "smooth"),
+        step: simulate2DOF(p, "step", 4.5, 0.01, 0.6, "smooth"),
+        continuous: simulate2DOF(p, "continuous", 4.5, 0.01, 0.6, "smooth"),
+      };
+      const metrics = {
+        rough_bump: computeProfileMetrics(profiles.rough_bump, "rough_bump", amp, 0.0),
+        single_bump: computeProfileMetrics(simulate2DOF(p, "single_bump", 10.0, 0.015, 0.6, "smooth"), "single_bump", amp, 0.6),
+        multi_bump: computeProfileMetrics(simulate2DOF(p, "multi_bump", 10.0, 0.015, 0.6, "smooth"), "multi_bump", amp, 0.6),
+        step: computeProfileMetrics(simulate2DOF(p, "step", 10.0, 0.015, 0.6, "smooth"), "step", amp, 0.6),
+        continuous: computeProfileMetrics(profiles.continuous, "continuous", amp, 0.6),
+      };
+
+      // Unit Step & Impulse (Tab 2)
+      const pUnit = { ...p, amp: 0.5 };
+      const uStepIdeal = simulate2DOF(pUnit, "step", 5.0, 0.01, 0.0, "ideal");
+      const uStepIdealLong = simulate2DOF(pUnit, "step", 12.0, 0.015, 0.0, "ideal");
+      const uStepSmooth = simulate2DOF(pUnit, "step", 5.0, 0.01, 0.0, "smooth");
+      const uStepSmoothLong = simulate2DOF(pUnit, "step", 12.0, 0.015, 0.0, "smooth");
+      const uImpulse = simulate2DOFImpulse(p, 5.0, 0.01);
+
+      // Tab 3 Damping Studies
+      const stepZetas = [0.20, 0.35, 0.70, 1.0, 1.30];
+      const stepOverlays = stepZetas.map((z) => {
+        const sim = simulate2DOF({ ...p, Cs: z * Cc, amp: 0.5 }, "step", 4.5, 0.015, 0.2, "ideal");
+        return { zeta: z, label: `ζ=${z.toFixed(2)}`, isCur: false, t: sim.t, zs: sim.zs, zr: sim.zr };
+      });
+      stepOverlays.push({
+        zeta, label: `Current`, isCur: true,
+        t: stepOverlays[0].t,
+        zs: simulate2DOF({ ...p, amp: 0.5 }, "step", 4.5, 0.015, 0.2, "ideal").zs,
+        zr: stepOverlays[0].zr
+      });
+
+      const roughZetas = [0.20, 0.70, 1.30];
+      const roughOverlays = roughZetas.map((z) => {
+        const sim = simulate2DOF({ ...p, Cs: z * Cc }, "rough_bump", 7.0, 0.015, 0.0, "smooth");
+        return { zeta: z, label: `ζ=${z.toFixed(2)}`, isCur: false, t: sim.t, zs: sim.zs, zr: sim.zr };
+      });
+      if (!roughZetas.some((z) => Math.abs(z - zeta) < 0.015)) {
+        const simCur = simulate2DOF(p, "rough_bump", 7.0, 0.015, 0.0, "smooth");
+        roughOverlays.push({ zeta, label: `Cur (${zeta.toFixed(2)})`, isCur: true, t: simCur.t, zs: simCur.zs, zr: simCur.zr });
+      }
+
+      // Sweep zeta 0.05 .. 2.00 for Overshoot & Settling Time
+      const sweep = { zeta: [], osPct: [], stepTs: [], bumpTs: [] };
+      for (let i = 0; i < 40; i++) {
+        const zv = Number((0.05 + 0.05 * i).toFixed(2));
+        const pSw = { ...p, Cs: zv * Cc };
+        const sLong = simulate2DOF({ ...pSw, amp: 0.5 }, "step", 12.0, 0.02, 0.0, "ideal");
+        const sMet = computeUnitStepMetrics(sLong);
+        const bLong = simulate2DOF(pSw, "single_bump", 12.0, 0.02, 0.2, "smooth");
+        const bMet = computeProfileMetrics(bLong, "single_bump", amp, 0.2);
+        sweep.zeta.push(zv);
+        sweep.osPct.push(sMet.osPct);
+        sweep.stepTs.push(sMet.ts);
+        sweep.bumpTs.push(bMet.ts);
+      }
+
+      state.data = {
+        params: p,
+        tf: { a4, a3, a2, a1, a0, poles, zeroHs, freqResp },
+        stepImpulse: {
+          ideal: { ...uStepIdeal, metrics: computeUnitStepMetrics(uStepIdealLong) },
+          smooth: { ...uStepSmooth, metrics: computeUnitStepMetrics(uStepSmoothLong) },
+          impulse: uImpulse,
+        },
+        profiles,
+        metrics,
+        study: { stepOverlays, roughOverlays, sweep },
+      };
+
+      updateReadouts();
+      renderActiveTab();
+    }
+
+    // ---------- UI READOUT UPDATES ----------
+    function fmtSci(val) {
+      if (Math.abs(val) >= 1e5 || (Math.abs(val) > 0 && Math.abs(val) < 1e-2)) {
+        const exp = Math.floor(Math.log10(Math.abs(val)));
+        const mant = (val / Math.pow(10, exp)).toFixed(2);
+        return `${mant}\\times 10^{${exp}}`;
+      }
+      return val.toFixed(2).replace(/\.00$/, "");
+    }
+
+    function fmtPole(pt) {
+      return Math.abs(pt.im) > 1e-3 ? `${pt.re.toFixed(2)} \\pm j\\,${Math.abs(pt.im).toFixed(2)}` : `${pt.re.toFixed(2)}`;
+    }
+
+    function updateReadouts() {
+      const p = state.data.params, tf = state.data.tf;
+      renderTex(el("hdrZeta"), `\\zeta = ${p.zeta.toFixed(3)}`);
+      el("hdrRegime").textContent = p.regime;
+      renderTex(el("hdrFs"), `f_s = ${p.fsMode.toFixed(2)}\\text{ Hz}`);
+      renderTex(el("hdrFu"), `f_u = ${p.fuMode.toFixed(1)}\\text{ Hz}`);
+
+      renderTex(el("peakBumpSub"), `2A = ${(200 * p.amp).toFixed(2)}\\text{ cm}`);
+      renderTex(el("freqRatioSub"), `f / f_s = ${(p.freq / p.fsMode).toFixed(2)}`);
+
+      renderTex(el("t1BodyMode"), `f_s = ${p.fsMode.toFixed(2)}\\text{ Hz}`);
+      renderTex(el("t1BodyPole"), `s_{1,2} = ${fmtPole(tf.poles[0])}`);
+      renderTex(el("t1WheelMode"), `f_u = ${p.fuMode.toFixed(2)}\\text{ Hz}`);
+      renderTex(el("t1WheelPole"), `s_{3,4} = ${fmtPole(tf.poles[2])}`);
+      renderTex(el("t1Zero"), tf.zeroHs !== null ? `s_z = ${tf.zeroHs.toFixed(2)}` : `\\text{None } (C_s=0)`);
+      renderTex(el("t1Ccrit"), `${p.Cc.toFixed(0)}\\text{ N}\\cdot\\text{s/m}`);
+
+      // Live H(s) normalized to monic D(s)
+      const b1 = (p.Ku * p.Cs) / tf.a4, b0 = (p.Ku * p.Ks) / tf.a4;
+      const c3 = tf.a3 / tf.a4, c2 = tf.a2 / tf.a4, c1 = tf.a1 / tf.a4, c0 = tf.a0 / tf.a4;
+      renderTex(
+        el("hsLiveTex"),
+        `H(s) = \\frac{${fmtSci(b1)}s + ${fmtSci(b0)}}{s^4 + ${c3.toFixed(1)}s^3 + ${fmtSci(c2)}s^2 + ${fmtSci(c1)}s + ${fmtSci(c0)}}`,
+        true
+      );
+
+      // Live State-Space matrices
+      const ksMs = (p.Ks / p.Ms).toFixed(1), csMs = (p.Cs / p.Ms).toFixed(2);
+      const ksMu = (p.Ks / p.Mu).toFixed(1), csMu = (p.Cs / p.Mu).toFixed(2), kuMu = (p.Ku / p.Mu).toFixed(1);
+      renderTex(
+        el("ssALiveTex"),
+        `A = \\begin{bmatrix} 0 & 1 & 0 & -1 \\\\ -${ksMs} & -${csMs} & 0 & ${csMs} \\\\ 0 & 0 & 0 & 1 \\\\ ${ksMu} & ${csMu} & -${kuMu} & -${csMu} \\end{bmatrix}, \\quad B = \\begin{bmatrix} 0 \\\\ 0 \\\\ -1 \\\\ 0 \\end{bmatrix}`,
+        true
+      );
+      renderTex(
+        el("ssCLiveTex"),
+        `C = \\begin{bmatrix} 1 & 0 & 0 & 0 \\\\ 0 & 0 & 1 & 0 \\\\ -${ksMs} & -${csMs} & 0 & ${csMs} \\end{bmatrix}, \\quad D = \\begin{bmatrix} 0 \\\\ 0 \\\\ 0 \\end{bmatrix}`,
+        true
+      );
+
+      // Tab 2 KPIs
+      const stepKey = el("tab2StepType").value === "ideal" ? "ideal" : "smooth";
+      const sm = state.data.stepImpulse[stepKey].metrics;
+      el("t2Rise").textContent = sm.riseTime !== null ? `${sm.riseTime.toFixed(3)} s` : "—";
+      el("t2Peak").textContent = `${sm.peakVal.toFixed(3)} m @ ${sm.peakTime.toFixed(2)} s`;
+      el("t2OS").textContent = `${sm.osPct.toFixed(1)}%`;
+      el("t2Ts").textContent = sm.settled ? `${sm.ts.toFixed(2)} s` : `>${sm.ts.toFixed(1)} s`;
+      renderTex(el("t2ImpInit"), `\\dot{Z}_u(0^+) = ${(p.Ku / p.Mu).toFixed(0)}\\text{ m/s}^2\\cdot\\text{s}`);
+
+      // Tab 4 duration & KPIs
+      const dur = state.viewMode === "rough_bump" ? 7.0 : 4.5;
+      el("timeScrub").max = dur.toFixed(1);
+      if (state.tCur > dur) state.tCur = 0;
+
+      const activeKey = state.viewMode === "all" ? "single_bump" : state.viewMode;
+      const pm = state.data.metrics[activeKey];
+      el("t4PeakDisp").textContent = `${(pm.maxZs * 100).toFixed(2)} cm (${pm.transmissibility.toFixed(2)}×)`;
+      el("t4SuspTravel").textContent = `${(pm.maxY1 * 100).toFixed(2)} cm`;
+      el("t4TyreTravel").textContent = `${(pm.maxY2 * 100).toFixed(2)} cm`;
+      el("t4Accel").textContent = `${pm.peakAcc.toFixed(1)} / ${pm.rmsAcc.toFixed(2)} m/s²`;
+
+      updateRoadFormula();
+      renderMetricsTable();
+    }
+
+    function updateRoadFormula() {
+      const p = state.data.params;
+      const A = (p.amp * 100).toFixed(2), twoA = (200 * p.amp).toFixed(2);
+      const w = (2 * Math.PI * p.freq).toFixed(2), T = (1 / p.freq).toFixed(3);
+      let tex = "";
+
+      if (state.viewMode === "rough_bump") {
+        tex = `Z_r(t) = \\begin{cases} \\eta_{\\text{rough}}(t) + A\\bigl(1 + \\cos\\tfrac{\\pi(t - 1.6)}{0.22}\\bigr)\\mathbf{1}_{|t-1.6|\\le 0.22}, & 0 \\le t \\le 3\\text{ s} \\\\ 0, & 3 < t \\le 7\\text{ s} \\end{cases} \\quad (2A=${twoA}\\text{ cm},\\; \\sigma_r=${(p.roughStd * 100).toFixed(1)}\\text{ cm})`;
+      } else if (state.viewMode === "single_bump") {
+        tex = `Z_r(t) = \\begin{cases} A\\bigl(1 - \\cos(\\omega\\tau)\\bigr), & 0 \\le \\tau \\le T \\\\ 0, & \\text{otherwise} \\end{cases} \\quad (\\tau = t - 0.6\\text{ s},\\; 2A=${twoA}\\text{ cm},\\; \\omega=${w}\\text{ rad/s})`;
+      } else if (state.viewMode === "multi_bump") {
+        tex = `Z_r(t) = \\begin{cases} A\\bigl(1 - \\cos(\\omega\\tau)\\bigr), & 0 \\le \\tau \\le ${p.numBumps}T \\\\ 0, & \\text{otherwise} \\end{cases} \\quad (\\tau = t - 0.6\\text{ s},\\; 2A=${twoA}\\text{ cm},\\; T=${T}\\text{ s})`;
+      } else if (state.viewMode === "step") {
+        tex = `Z_r(t) = \\begin{cases} 0, & \\tau < 0 \\\\ A\\bigl(1 - \\cos(\\omega\\tau)\\bigr), & 0 \\le \\tau \\le T/2 \\\\ 2A, & \\tau > T/2 \\end{cases} \\quad (\\tau = t - 0.6\\text{ s},\\; 2A=${twoA}\\text{ cm})`;
+      } else if (state.viewMode === "continuous") {
+        tex = `Z_r(t) = A\\bigl(1 - \\cos(\\omega\\tau)\\bigr)\\,\\mathbf{1}_{\\tau \\ge 0} \\quad (\\tau = t - 0.6\\text{ s},\\; A=${A}\\text{ cm},\\; \\omega=${w}\\text{ rad/s})`;
+      } else {
+        tex = `Z_r(\\tau) = A\\bigl(1 - \\cos(\\omega\\tau)\\bigr) \\;\\;(\\tau=t-0.6\\text{ s},\\; 2A=${twoA}\\text{ cm},\\; T=${T}\\text{ s}) \\quad|\\quad \\text{Step: } 0\\le\\tau\\le T/2,\\; \\text{Single: } 0\\le\\tau\\le T,\\; \\text{Multi: } 0\\le\\tau\\le ${p.numBumps}T,\\; \\text{Sine: } \\tau\\ge 0`;
+      }
+      renderTex(el("t4InputFormula"), tex, true);
+    }
+
+    function renderMetricsTable() {
+      const labels = {
+        rough_bump: "Rough + Bump (0–7s)",
+        single_bump: "Single Bump",
+        multi_bump: `Multi-Bump (${state.data.params.numBumps}×)`,
+        step: "Step Curb",
+        continuous: "Continuous Sine",
+      };
+      const tbody = el("metricsBody");
+      tbody.innerHTML = "";
+      for (const k of ["rough_bump", "single_bump", "multi_bump", "step", "continuous"]) {
+        const m = state.data.metrics[k];
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><strong>${labels[k]}</strong></td>
+          <td>${(m.maxZs * 100).toFixed(2)}</td>
+          <td>${(m.maxZu * 100).toFixed(2)}</td>
+          <td>${(m.maxY1 * 100).toFixed(2)}</td>
+          <td>${(m.maxY2 * 100).toFixed(2)}</td>
+          <td>${m.ts === null ? "—" : (m.settled ? "" : ">") + m.ts.toFixed(2)}</td>
+          <td>${m.peakAcc.toFixed(2)}</td>
+          <td>${m.rmsAcc.toFixed(2)}</td>
+        `;
+        tbody.appendChild(tr);
+      }
+    }
+
+    // ---------- CANVAS RENDERERS ----------
+    function setupCanvas(canvas) {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      const w = Math.max(100, Math.floor(rect.width)), h = Math.max(100, Math.floor(rect.height));
+      if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+      }
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w, h };
+    }
+
+    function drawSpring(ctx, px, yBottom, yTop, color = "#e04f3d", coils = 6, amp = 7) {
+      const totalH = yBottom - yTop, lead = Math.min(6, totalH * 0.14), bodyH = totalH - 2 * lead;
+      ctx.strokeStyle = color; ctx.lineWidth = 1.6; ctx.lineJoin = "round";
+      ctx.beginPath(); ctx.moveTo(px, yBottom); ctx.lineTo(px, yBottom - lead);
+      const step = bodyH / (coils * 2);
+      for (let i = 0; i < coils * 2; i++) {
+        ctx.lineTo(px + (i % 2 === 0 ? -amp : amp), yBottom - lead - (i + 0.5) * step);
+      }
+      ctx.lineTo(px, yTop + lead); ctx.lineTo(px, yTop); ctx.stroke();
+    }
+
+    function drawDamper(ctx, px, yBottom, yTop, restLenPx) {
+      const cylH = restLenPx * 0.48, cylW = 14;
+      const cylBottom = yBottom - 6, cylTop = cylBottom - cylH;
+      ctx.strokeStyle = "#1e293b"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(px, yBottom); ctx.lineTo(px, cylBottom); ctx.stroke();
+
+      ctx.fillStyle = "rgba(54, 123, 181, 0.25)";
+      ctx.fillRect(px - cylW / 2, cylTop, cylW, cylH);
+      ctx.strokeStyle = "#2b6cb0"; ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(px - cylW / 2, cylTop); ctx.lineTo(px - cylW / 2, cylBottom);
+      ctx.lineTo(px + cylW / 2, cylBottom); ctx.lineTo(px + cylW / 2, cylTop);
+      ctx.stroke();
+
+      const pistonY = Math.min(cylBottom - 4, Math.max(cylTop + 4, yTop + restLenPx * 0.45));
+      ctx.strokeStyle = "#1e293b"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(px, yTop); ctx.lineTo(px, pistonY); ctx.stroke();
+      ctx.fillStyle = "#1e5f99";
+      ctx.fillRect(px - cylW / 2 + 2, pistonY - 2, cylW - 4, 4);
+    }
+
+    function drawSchematic() {
+      const { ctx, w, h } = setupCanvas(el("schematicCanvas"));
+      ctx.clearRect(0, 0, w, h);
+      const cx = w * 0.44;
+
+      // Road line
+      ctx.strokeStyle = "#475569"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx - 75, h - 14); ctx.lineTo(cx + 75, h - 14); ctx.stroke();
+
+      // Tyre spring Ku
+      drawSpring(ctx, cx, h - 14, h - 50, "#475569", 4, 6);
+
+      // Unsprung mass Mu (with subtle wheel outline like PDF p.3)
+      ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(cx, h - 62, 26, 0, Math.PI * 2); ctx.stroke();
+
+      ctx.fillStyle = "#94a3b8"; ctx.strokeStyle = "#475569"; ctx.lineWidth = 1.3;
+      ctx.fillRect(cx - 32, h - 74, 64, 24);
+      ctx.strokeRect(cx - 32, h - 74, 64, 24);
+      ctx.fillStyle = "#fff"; ctx.font = "italic 700 13px Georgia, serif"; ctx.textAlign = "center";
+      ctx.fillText("Mᵤ", cx, h - 58);
+
+      // Suspension Ks & Cs
+      drawSpring(ctx, cx - 20, h - 74, 44, "#dc2626", 5, 6);
+      drawDamper(ctx, cx + 20, h - 74, 44, h - 118);
+
+      // Sprung mass Ms
+      ctx.fillStyle = "#f2cf43"; ctx.strokeStyle = "#d4a817"; ctx.lineWidth = 1.4;
+      ctx.fillRect(cx - 48, 12, 96, 32);
+      ctx.strokeRect(cx - 48, 12, 96, 32);
+      ctx.fillStyle = "#0f172a"; ctx.fillText("Mₛ", cx, 32);
+
+      // Labels
+      ctx.font = "italic 600 12.5px Georgia, serif";
+      ctx.fillStyle = "#dc2626"; ctx.textAlign = "right"; ctx.fillText("Kₛ", cx - 34, 78);
+      ctx.fillStyle = "#2563eb"; ctx.textAlign = "left"; ctx.fillText("Cₛ", cx + 34, 78);
+      ctx.fillStyle = "#475569"; ctx.textAlign = "right"; ctx.fillText("Kᵤ", cx - 14, h - 26);
+
+      ctx.fillStyle = "#0f172a"; ctx.textAlign = "left";
+      ctx.fillText("↑ Zₛ", cx + 60, 32);
+      ctx.fillText("↑ Zᵤ", cx + 44, h - 58);
+      ctx.fillText("↑ Zᵣ", cx + 80, h - 12);
+    }
+
+    function drawPoleZeroMap() {
+      const { ctx, w, h } = setupCanvas(el("pzCanvas"));
+      ctx.clearRect(0, 0, w, h);
+
+      const tf = state.data.tf;
+      const zoomBody = el("pzZoomSel").value === "body";
+      const targetPoles = zoomBody ? tf.poles.slice(0, 2) : tf.poles;
+      const zero = tf.zeroHs;
+
+      let maxCoord = 12;
+      targetPoles.forEach((pt) => { maxCoord = Math.max(maxCoord, Math.abs(pt.re) * 1.25, Math.abs(pt.im) * 1.25); });
+      if (zero !== null && (!zoomBody || Math.abs(zero) <= maxCoord * 1.5)) {
+        maxCoord = Math.max(maxCoord, Math.abs(zero) * 1.15);
+      }
+
+      const padL = 44, padR = 16, padT = 18, padB = 32;
+      const pw = w - padL - padR, ph = h - padT - padB;
+      const reMin = -maxCoord, reMax = maxCoord * 0.22;
+      const imMax = maxCoord * 0.82, imMin = -imMax;
+      const rePx = (re) => padL + ((re - reMin) / (reMax - reMin)) * pw;
+      const imPx = (im) => padT + ((imMax - im) / (imMax - imMin)) * ph;
+
+      ctx.fillStyle = "rgba(16, 185, 129, 0.06)";
+      ctx.fillRect(padL, padT, rePx(0) - padL, ph);
+      ctx.strokeStyle = "#e2e8f0"; ctx.strokeRect(padL, padT, pw, ph);
+
+      const zx = rePx(0), zy = imPx(0);
+      ctx.strokeStyle = "#64748b"; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(padL, zy); ctx.lineTo(padL + pw, zy); ctx.moveTo(zx, padT); ctx.lineTo(zx, padT + ph); ctx.stroke();
+
+      tf.poles.forEach((pt, idx) => {
+        if (zoomBody && idx >= 2) return;
+        const px = rePx(pt.re), py = imPx(pt.im);
+        const col = idx < 2 ? "#dc2626" : "#7c3aed";
+        if (Math.abs(pt.im) > 1e-4) {
+          ctx.strokeStyle = idx < 2 ? "rgba(220,38,38,0.22)" : "rgba(124,58,237,0.22)";
+          ctx.beginPath(); ctx.moveTo(zx, zy); ctx.lineTo(px, py); ctx.stroke();
+        }
+        ctx.strokeStyle = col; ctx.lineWidth = 2.4;
+        const s = 6;
+        ctx.beginPath(); ctx.moveTo(px - s, py - s); ctx.lineTo(px + s, py + s); ctx.moveTo(px + s, py - s); ctx.lineTo(px - s, py + s); ctx.stroke();
+      });
+
+      if (zero !== null && zero >= reMin) {
+        const zpx = rePx(zero), zpy = imPx(0);
+        ctx.strokeStyle = "#2563eb"; ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.arc(zpx, zpy, 6.2, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = "#2563eb"; ctx.font = "600 10.5px sans-serif"; ctx.textAlign = "center";
+        ctx.fillText(`sz=${zero.toFixed(1)}`, zpx, zpy - 11);
+      }
+
+      ctx.font = "11px sans-serif"; ctx.textAlign = "left";
+      ctx.fillStyle = "#dc2626"; ctx.fillText("× Body Poles", padL + 8, padT + 16);
+      if (!zoomBody) { ctx.fillStyle = "#7c3aed"; ctx.fillText("× Wheel Poles", padL + 95, padT + 16); }
+      ctx.fillStyle = "#475569"; ctx.textAlign = "center";
+      ctx.fillText("Re(s) [rad/s]", padL + pw / 2, h - 8);
+    }
+
+    function drawBodePlot() {
+      const { ctx, w, h } = setupCanvas(el("bodeCanvas"));
+      ctx.clearRect(0, 0, w, h);
+
+      const fr = state.data.tf.freqResp, p = state.data.params;
+      const fArr = fr.f, hsArr = fr.magHs, guArr = fr.magGu;
+
+      const padL = 46, padR = 18, padT = 20, padB = 30;
+      const pw = w - padL - padR, ph = h - padT - padB;
+      const fMax = fArr[fArr.length - 1];
+      const mMax = Math.max(1.6, Math.ceil(Math.max(...hsArr, ...guArr) * 1.12 * 2) / 2);
+
+      const tPx = (f) => padL + (f / fMax) * pw;
+      const vPx = (m) => padT + ((mMax - m) / mMax) * ph;
+
+      ctx.fillStyle = "rgba(16, 185, 129, 0.06)";
+      ctx.fillRect(padL, vPx(1.0), pw, padT + ph - vPx(1.0));
+
+      ctx.strokeStyle = "#e2e8f0";
+      for (let i = 0; i <= 4; i++) {
+        const mv = (i / 4) * mMax, py = vPx(mv);
+        ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + pw, py); ctx.stroke();
+        ctx.fillStyle = "#64748b"; ctx.font = "10.5px sans-serif"; ctx.textAlign = "right";
+        ctx.fillText(mv.toFixed(1), padL - 6, py + 3);
+      }
+
+      ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = "#059669";
+      ctx.beginPath(); ctx.moveTo(padL, vPx(1.0)); ctx.lineTo(padL + pw, vPx(1.0)); ctx.stroke(); ctx.restore();
+
+      // |Gu(jw)| dashed purple
+      ctx.save(); ctx.setLineDash([5, 3]); ctx.strokeStyle = "#7c3aed"; ctx.lineWidth = 1.9; ctx.beginPath();
+      fArr.forEach((fv, i) => i === 0 ? ctx.moveTo(tPx(fv), vPx(guArr[i])) : ctx.lineTo(tPx(fv), vPx(guArr[i])));
+      ctx.stroke(); ctx.restore();
+
+      // |H(jw)| solid blue
+      ctx.strokeStyle = "#2563eb"; ctx.lineWidth = 2.3; ctx.beginPath();
+      fArr.forEach((fv, i) => i === 0 ? ctx.moveTo(tPx(fv), vPx(hsArr[i])) : ctx.lineTo(tPx(fv), vPx(hsArr[i])));
+      ctx.stroke();
+
+      ctx.strokeStyle = "#94a3b8"; ctx.strokeRect(padL, padT, pw, ph);
+      ctx.fillStyle = "#64748b"; ctx.textAlign = "center";
+      for (let fv = 0; fv <= fMax; fv += 4) ctx.fillText(`${fv} Hz`, tPx(fv), padT + ph + 15);
+
+      ctx.font = "11px sans-serif"; ctx.textAlign = "left";
+      ctx.fillStyle = "#2563eb"; ctx.fillText("— |H(jω)| = |Zₛ/Zᵣ|", padL + 8, 13);
+      ctx.fillStyle = "#7c3aed"; ctx.fillText("--- |Gᵤ(jω)| = |Zᵤ/Zᵣ|", padL + 150, 13);
+      ctx.fillStyle = "#dc2626"; ctx.fillText(`fₛ=${p.fsMode.toFixed(2)}Hz  fᵤ=${p.fuMode.toFixed(1)}Hz`, padL + 305, 13);
+    }
+
+    // ---------- TAB 2 CHARTS ----------
+    function drawUnitStepChart() {
+      const { ctx, w, h } = setupCanvas(el("unitStepCanvas"));
+      ctx.clearRect(0, 0, w, h);
+
+      const key = el("tab2StepType").value === "ideal" ? "ideal" : "smooth";
+      const obj = state.data.stepImpulse[key], met = obj.metrics;
+      const tArr = obj.t, zsArr = obj.zs, zuArr = obj.zu, zrArr = obj.zr;
+
+      const padL = 46, padR = 14, padT = 22, padB = 30;
+      const pw = w - padL - padR, ph = h - padT - padB;
+      const tMax = tArr[tArr.length - 1];
+      const vMin = Math.min(-0.05, ...zsArr, ...zuArr);
+      const vMax = Math.max(1.25, ...zsArr, ...zuArr) * 1.08;
+
+      const tPx = (t) => padL + (t / tMax) * pw;
+      const vPx = (v) => padT + ((vMax - v) / (vMax - vMin)) * ph;
+
+      ctx.fillStyle = "rgba(16, 185, 129, 0.14)";
+      ctx.fillRect(padL, vPx(1.02), pw, vPx(0.98) - vPx(1.02));
+
+      ctx.strokeStyle = "#e2e8f0";
+      for (let i = 0; i <= 5; i++) {
+        const vv = vMin + (i / 5) * (vMax - vMin), py = vPx(vv);
+        ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + pw, py); ctx.stroke();
+        ctx.fillStyle = "#64748b"; ctx.font = "10.5px sans-serif"; ctx.textAlign = "right";
+        ctx.fillText(vv.toFixed(2), padL - 6, py + 3);
+      }
+      for (let t = 0; t <= tMax; t += 1) {
+        const px = tPx(t);
+        ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, padT + ph); ctx.stroke();
+        ctx.fillStyle = "#64748b"; ctx.textAlign = "center";
+        ctx.fillText(`${t}s`, px, padT + ph + 15);
+      }
+
+      ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = "#475569"; ctx.lineWidth = 1.3; ctx.beginPath();
+      tArr.forEach((tv, i) => i === 0 ? ctx.moveTo(tPx(tv), vPx(zrArr[i])) : ctx.lineTo(tPx(tv), vPx(zrArr[i])));
+      ctx.stroke(); ctx.restore();
+
+      ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = "#059669"; ctx.lineWidth = 1.6; ctx.beginPath();
+      tArr.forEach((tv, i) => i === 0 ? ctx.moveTo(tPx(tv), vPx(zuArr[i])) : ctx.lineTo(tPx(tv), vPx(zuArr[i])));
+      ctx.stroke(); ctx.restore();
+
+      ctx.strokeStyle = "#2563eb"; ctx.lineWidth = 2.3; ctx.beginPath();
+      tArr.forEach((tv, i) => i === 0 ? ctx.moveTo(tPx(tv), vPx(zsArr[i])) : ctx.lineTo(tPx(tv), vPx(zsArr[i])));
+      ctx.stroke();
+
+      ctx.fillStyle = "#dc2626";
+      ctx.beginPath(); ctx.arc(tPx(met.peakTime), vPx(met.peakVal), 4.2, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#94a3b8"; ctx.strokeRect(padL, padT, pw, ph);
+
+      ctx.font = "10.5px sans-serif"; ctx.textAlign = "left";
+      ctx.fillStyle = "#2563eb"; ctx.fillText("— Body Zₛ", padL + 6, 14);
+      ctx.fillStyle = "#059669"; ctx.fillText("--- Wheel Zᵤ", padL + 80, 14);
+      ctx.fillStyle = "#475569"; ctx.fillText("--- Road Zᵣ", padL + 162, 14);
+    }
+
+    function drawUnitImpulseChart() {
+      const { ctx, w, h } = setupCanvas(el("unitImpulseCanvas"));
+      ctx.clearRect(0, 0, w, h);
+
+      const obj = state.data.stepImpulse.impulse;
+      const tArr = obj.t, hsArr = obj.hs, huArr = obj.hu;
+
+      const padL = 50, padR = 14, padT = 22, padB = 30;
+      const pw = w - padL - padR, ph = h - padT - padB;
+      const tMax = tArr[tArr.length - 1];
+      let vMin = Math.min(...hsArr, ...huArr), vMax = Math.max(...hsArr, ...huArr);
+      const span = Math.max(vMax - vMin, 1.0);
+      vMin -= span * 0.1; vMax += span * 0.12;
+
+      const tPx = (t) => padL + (t / tMax) * pw;
+      const vPx = (v) => padT + ((vMax - v) / (vMax - vMin)) * ph;
+
+      ctx.strokeStyle = "#e2e8f0";
+      for (let i = 0; i <= 4; i++) {
+        const vv = vMin + (i / 4) * (vMax - vMin), py = vPx(vv);
+        ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + pw, py); ctx.stroke();
+        ctx.fillStyle = "#64748b"; ctx.font = "10.5px sans-serif"; ctx.textAlign = "right";
+        ctx.fillText(vv.toFixed(1), padL - 6, py + 3);
+      }
+      for (let t = 0; t <= tMax; t += 1) {
+        const px = tPx(t);
+        ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, padT + ph); ctx.stroke();
+        ctx.fillStyle = "#64748b"; ctx.textAlign = "center";
+        ctx.fillText(`${t}s`, px, padT + ph + 15);
+      }
+
+      ctx.strokeStyle = "#94a3b8";
+      ctx.beginPath(); ctx.moveTo(padL, vPx(0)); ctx.lineTo(padL + pw, vPx(0)); ctx.stroke();
+
+      ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = "#059669"; ctx.lineWidth = 1.5; ctx.beginPath();
+      tArr.forEach((tv, i) => i === 0 ? ctx.moveTo(tPx(tv), vPx(huArr[i])) : ctx.lineTo(tPx(tv), vPx(huArr[i])));
+      ctx.stroke(); ctx.restore();
+
+      ctx.strokeStyle = "#8b5cf6"; ctx.lineWidth = 2.3; ctx.beginPath();
+      tArr.forEach((tv, i) => i === 0 ? ctx.moveTo(tPx(tv), vPx(hsArr[i])) : ctx.lineTo(tPx(tv), vPx(hsArr[i])));
+      ctx.stroke();
+
+      ctx.strokeStyle = "#94a3b8"; ctx.strokeRect(padL, padT, pw, ph);
+      ctx.font = "10.5px sans-serif"; ctx.textAlign = "left";
+      ctx.fillStyle = "#8b5cf6"; ctx.fillText("— Body hₛ(t)", padL + 6, 14);
+      ctx.fillStyle = "#059669"; ctx.fillText("--- Wheel hᵤ(t)", padL + 95, 14);
+    }
+
+    // ---------- TAB 3 CHARTS ----------
+    function drawStepStudyChart() {
+      const { ctx, w, h } = setupCanvas(el("stepStudyCanvas"));
+      ctx.clearRect(0, 0, w, h);
+
+      const overlays = state.data.study.stepOverlays;
+      const padL = 46, padR = 14, padT = 24, padB = 28;
+      const pw = w - padL - padR, ph = h - padT - padB;
+      const tArr = overlays[0].t, zrArr = overlays[0].zr;
+      const tMax = tArr[tArr.length - 1];
+
+      let vMin = 0, vMax = 1.2;
+      overlays.forEach((ov) => ov.zs.forEach((v) => { vMin = Math.min(vMin, v); vMax = Math.max(vMax, v); }));
+      vMin -= 0.05; vMax += 0.08;
+
+      const tPx = (t) => padL + (t / tMax) * pw;
+      const vPx = (v) => padT + ((vMax - v) / (vMax - vMin)) * ph;
+
+      ctx.strokeStyle = "#e2e8f0";
+      for (let i = 0; i <= 4; i++) {
+        const vv = vMin + (i / 4) * (vMax - vMin), py = vPx(vv);
+        ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + pw, py); ctx.stroke();
+        ctx.fillStyle = "#64748b"; ctx.font = "10.5px sans-serif"; ctx.textAlign = "right";
+        ctx.fillText(vv.toFixed(2), padL - 6, py + 3);
+      }
+      for (let t = 0; t <= tMax + 0.01; t += 1) {
+        const px = tPx(t);
+        ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, padT + ph); ctx.stroke();
+        ctx.fillStyle = "#64748b"; ctx.textAlign = "center";
+        ctx.fillText(`${t}s`, px, padT + ph + 14);
+      }
+      ctx.strokeStyle = "#94a3b8"; ctx.strokeRect(padL, padT, pw, ph);
+
+      ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = "#334155"; ctx.beginPath();
+      tArr.forEach((tv, i) => i === 0 ? ctx.moveTo(tPx(tv), vPx(zrArr[i])) : ctx.lineTo(tPx(tv), vPx(zrArr[i])));
+      ctx.stroke(); ctx.restore();
+
+      overlays.forEach((ov, idx) => {
+        ctx.strokeStyle = ov.isCur ? "#0f172a" : COLORS[idx % COLORS.length];
+        ctx.lineWidth = ov.isCur ? 2.4 : 1.4;
+        if (ov.isCur) ctx.setLineDash([5, 3]); else ctx.setLineDash([]);
+        ctx.beginPath();
+        ov.t.forEach((tv, i) => i === 0 ? ctx.moveTo(tPx(tv), vPx(ov.zs[i])) : ctx.lineTo(tPx(tv), vPx(ov.zs[i])));
+        ctx.stroke();
+      });
+      ctx.setLineDash([]);
+
+      ctx.font = "10.5px sans-serif"; ctx.textAlign = "left";
+      let lx = padL;
+      overlays.forEach((ov, idx) => {
+        if (lx > w - 60) return;
+        ctx.fillStyle = ov.isCur ? "#0f172a" : COLORS[idx % COLORS.length];
+        ctx.fillRect(lx, 7, 9, 6);
+        ctx.fillStyle = "#475569";
+        ctx.fillText(ov.label, lx + 12, 14);
+        lx += ov.isCur ? 55 : 54;
+      });
+    }
+
+    function drawRoughCompareChart() {
+      const { ctx, w, h } = setupCanvas(el("roughCompareCanvas"));
+      ctx.clearRect(0, 0, w, h);
+
+      const overlays = state.data.study.roughOverlays;
+      const tArr = overlays[0].t, zrArr = overlays[0].zr;
+      const tMax = 7.0;
+
+      // Split into top strip (Road Zr) and bottom plot (Body Zs), matching screenshot!
+      const padL = 44, padR = 12;
+      const pw = w - padL - padR;
+
+      const drawPanel = (yTop, ph, seriesList, yLabel, isRoad) => {
+        let vMin = -0.02, vMax = 0.02;
+        seriesList.forEach((s) => s.vals.forEach((v) => { vMin = Math.min(vMin, v); vMax = Math.max(vMax, v); }));
+        const span = Math.max(vMax - vMin, 0.02);
+        vMin -= span * 0.08; vMax += span * 0.1;
+
+        const tPx = (t) => padL + (t / tMax) * pw;
+        const vPx = (v) => yTop + ((vMax - v) / (vMax - vMin)) * ph;
+
+        ctx.strokeStyle = "#e2e8f0";
+        for (let i = 0; i <= 3; i++) {
+          const vv = vMin + (i / 3) * (vMax - vMin), py = vPx(vv);
+          ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + pw, py); ctx.stroke();
+          ctx.fillStyle = "#64748b"; ctx.font = "10px sans-serif"; ctx.textAlign = "right";
+          ctx.fillText((vv * 100).toFixed(1), padL - 5, py + 3);
+        }
+        for (let t = 0; t <= 7; t += 1) {
+          const px = tPx(t);
+          ctx.beginPath(); ctx.moveTo(px, yTop); ctx.lineTo(px, yTop + ph); ctx.stroke();
+          if (!isRoad) {
+            ctx.fillStyle = "#64748b"; ctx.textAlign = "center";
+            ctx.fillText(`${t}s`, px, yTop + ph + 13);
+          }
+        }
+        ctx.strokeStyle = "#94a3b8"; ctx.strokeRect(padL, yTop, pw, ph);
+
+        seriesList.forEach((s) => {
+          ctx.strokeStyle = s.color; ctx.lineWidth = s.width;
+          if (s.dashed) ctx.setLineDash([4, 3]); else ctx.setLineDash([]);
+          ctx.beginPath();
+          tArr.forEach((tv, i) => i === 0 ? ctx.moveTo(tPx(tv), vPx(s.vals[i])) : ctx.lineTo(tPx(tv), vPx(s.vals[i])));
+          ctx.stroke();
+        });
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = "#334155"; ctx.font = "600 10.5px sans-serif"; ctx.textAlign = "left";
+        ctx.fillText(yLabel, padL + 5, yTop + 12);
+      };
+
+      drawPanel(16, 92, [{ vals: zrArr, color: "#1e293b", width: 1.4, dashed: false }], "Road Zᵣ(t) [cm]", true);
+
+      const roughColors = ["#2563eb", "#ea580c", "#eab308"];
+      const bodySeries = overlays.map((ov, i) => ({
+        vals: ov.zs,
+        color: ov.isCur ? "#0f172a" : roughColors[i % roughColors.length],
+        width: ov.isCur ? 2.1 : 1.7,
+        dashed: ov.isCur,
+      }));
+      drawPanel(124, h - 146, bodySeries, "Body Zₛ(t) [cm]", false);
+
+      // Legend
+      ctx.font = "10.5px sans-serif"; ctx.textAlign = "left";
+      let lx = padL;
+      overlays.forEach((ov, i) => {
+        ctx.fillStyle = ov.isCur ? "#0f172a" : roughColors[i % roughColors.length];
+        ctx.fillRect(lx, 3, 9, 6);
+        ctx.fillStyle = "#475569";
+        ctx.fillText(ov.label, lx + 12, 10);
+        lx += ov.isCur ? 72 : 58;
+      });
+    }
+
+    function drawTradeoffChart() {
+      const { ctx, w, h } = setupCanvas(el("tradeoffCanvas"));
+      ctx.clearRect(0, 0, w, h);
+
+      const sweep = state.data.study.sweep, zCur = state.data.params.zeta;
+      const zArr = sweep.zeta, osArr = sweep.osPct, tsArr = sweep.stepTs, bTsArr = sweep.bumpTs;
+
+      const padL = 52, padR = 52, padT = 24, padB = 34;
+      const pw = w - padL - padR, ph = h - padT - padB;
+      const zMin = zArr[0], zMax = zArr[zArr.length - 1];
+      const osMax = Math.max(20, Math.ceil(Math.max(...osArr) / 10) * 10);
+      const tsMax = Math.max(1.0, Math.ceil(Math.max(...tsArr, ...bTsArr) * 1.1));
+
+      const zPx = (z) => padL + ((z - zMin) / (zMax - zMin)) * pw;
+      const vOsPx = (os) => padT + ((osMax - os) / osMax) * ph;
+      const vTsPx = (ts) => padT + ((tsMax - ts) / tsMax) * ph;
+
+      ctx.strokeStyle = "#e2e8f0";
+      for (let i = 0; i <= 4; i++) {
+        const py = padT + (i / 4) * ph;
+        ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + pw, py); ctx.stroke();
+        ctx.fillStyle = "#dc2626"; ctx.font = "10.5px sans-serif"; ctx.textAlign = "right";
+        ctx.fillText(`${((1 - i / 4) * osMax).toFixed(0)}%`, padL - 6, py + 3);
+        ctx.fillStyle = "#2563eb"; ctx.textAlign = "left";
+        ctx.fillText(`${((1 - i / 4) * tsMax).toFixed(1)}s`, padL + pw + 6, py + 3);
+      }
+      for (let zv = 0.2; zv <= 2.01; zv += 0.2) {
+        const px = zPx(zv);
+        ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, padT + ph); ctx.stroke();
+        ctx.fillStyle = "#64748b"; ctx.textAlign = "center";
+        ctx.fillText(zv.toFixed(1), px, padT + ph + 15);
+      }
+      ctx.strokeStyle = "#94a3b8"; ctx.strokeRect(padL, padT, pw, ph);
+
+      ctx.strokeStyle = "#dc2626"; ctx.lineWidth = 2.2; ctx.beginPath();
+      zArr.forEach((zv, i) => i === 0 ? ctx.moveTo(zPx(zv), vOsPx(osArr[i])) : ctx.lineTo(zPx(zv), vOsPx(osArr[i])));
+      ctx.stroke();
+
+      ctx.strokeStyle = "#2563eb"; ctx.lineWidth = 2.2; ctx.beginPath();
+      zArr.forEach((zv, i) => i === 0 ? ctx.moveTo(zPx(zv), vTsPx(tsArr[i])) : ctx.lineTo(zPx(zv), vTsPx(tsArr[i])));
+      ctx.stroke();
+
+      ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = "#059669"; ctx.lineWidth = 2.0; ctx.beginPath();
+      zArr.forEach((zv, i) => i === 0 ? ctx.moveTo(zPx(zv), vTsPx(bTsArr[i])) : ctx.lineTo(zPx(zv), vTsPx(bTsArr[i])));
+      ctx.stroke(); ctx.restore();
+
+      if (zCur >= zMin && zCur <= zMax) {
+        const zx = zPx(zCur);
+        ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(zx, padT); ctx.lineTo(zx, padT + ph); ctx.stroke(); ctx.restore();
+        ctx.fillStyle = "#0f172a"; ctx.font = "700 11px sans-serif";
+        ctx.textAlign = zx > padL + pw - 70 ? "right" : "left";
+        ctx.fillText(`ζ=${zCur.toFixed(3)}`, zx + (zx > padL + pw - 70 ? -5 : 5), padT + 14);
+      }
+
+      if (state.hoverTradeoffIdx !== null) {
+        const i = state.hoverTradeoffIdx, hx = zPx(zArr[i]);
+        ctx.strokeStyle = "#94a3b8";
+        ctx.beginPath(); ctx.moveTo(hx, padT); ctx.lineTo(hx, padT + ph); ctx.stroke();
+        const txt = `ζ=${zArr[i].toFixed(2)} | Mₚ: ${osArr[i].toFixed(1)}% | Step Tₛ: ${tsArr[i].toFixed(2)}s | Bump Tₛ: ${bTsArr[i].toFixed(2)}s`;
+        const boxW = ctx.measureText(txt).width + 16;
+        const bx = Math.min(padL + pw - boxW, Math.max(padL, hx - boxW / 2));
+        ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+        ctx.fillRect(bx, padT + ph - 28, boxW, 22);
+        ctx.fillStyle = "#fff"; ctx.font = "11px sans-serif"; ctx.textAlign = "left";
+        ctx.fillText(txt, bx + 8, padT + ph - 13);
+      }
+
+      ctx.font = "11px sans-serif"; ctx.textAlign = "left";
+      ctx.fillStyle = "#dc2626"; ctx.fillText("● Mₚ (%)", padL, 14);
+      ctx.fillStyle = "#2563eb"; ctx.fillText("● Step Tₛ (s)", padL + 85, 14);
+      ctx.fillStyle = "#059669"; ctx.fillText("--- Bump Tₛ (s)", padL + 185, 14);
+      ctx.fillStyle = "#475569"; ctx.textAlign = "center";
+      ctx.fillText("Damping Ratio ζ", padL + pw / 2, h - 6);
+    }
+
+    // ---------- TAB 4: 2-DOF QUARTER-CAR ANIMATION ----------
+    function interpolateAt(tArr, valArr, tQuery) {
+      if (tQuery <= tArr[0]) return valArr[0];
+      const n = tArr.length;
+      if (tQuery >= tArr[n - 1]) return valArr[n - 1];
+      const dt = tArr[1] - tArr[0];
+      const idx = Math.min(n - 2, Math.max(0, Math.floor(tQuery / dt)));
+      const frac = (tQuery - tArr[idx]) / (tArr[idx + 1] - tArr[idx]);
+      return valArr[idx] + frac * (valArr[idx + 1] - valArr[idx]);
+    }
+
+    function drawSubplot(ctx, box, profileKey, title, pxPerMeter) {
+      const prof = state.data.profiles[profileKey];
+      const tCur = state.tCur;
+      const { x, y, w, h } = box;
+      const padL = 28, padR = 14, padT = 22, padB = 24;
+      const pw = w - padL - padR, ph = h - padT - padB;
+      const px0 = x + padL, py0 = y + padT;
+
+      ctx.save();
+      ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 1; ctx.strokeRect(px0, py0, pw, ph);
+      ctx.fillStyle = "#334155"; ctx.font = "600 11.5px sans-serif"; ctx.textAlign = "left";
+      ctx.fillText(title, px0, y + 14);
+
+      ctx.beginPath(); ctx.rect(px0, py0, pw, ph); ctx.clip();
+
+      const winLeft = tCur - 1.2, winRight = tCur + 2.2;
+      const tToPx = (tv) => px0 + ((tv - winLeft) / (winRight - winLeft)) * pw;
+
+      const roadBaseY = py0 + ph * 0.82;
+      const tyreRestPx = ph * 0.16;
+      const wheelH = 18, wheelW = 42;
+      const suspRestPx = ph * 0.34;
+      const bodyH = 24, bodyW = 64;
+
+      const roadYToPx = (zr) => roadBaseY - zr * pxPerMeter;
+      const wheelBottomPx = (zu) => roadBaseY - tyreRestPx - zu * pxPerMeter;
+      const bodyBottomPx = (zs) => roadBaseY - tyreRestPx - wheelH - suspRestPx - zs * pxPerMeter;
+
+      const firstTick = Math.ceil(winLeft * 2) / 2;
+      ctx.strokeStyle = "#f1f5f9";
+      for (let tv = firstTick; tv <= winRight; tv += 0.5) {
+        ctx.beginPath(); ctx.moveTo(tToPx(tv), py0); ctx.lineTo(tToPx(tv), py0 + ph); ctx.stroke();
+      }
+
+      // Road Zr(t) polyline
+      ctx.strokeStyle = "#475569"; ctx.lineWidth = 1.8; ctx.beginPath();
+      let started = false;
+      for (let tv = winLeft; tv <= winRight + 0.01; tv += 0.01) {
+        const zrVal = tv < 0 ? 0.0 : interpolateAt(prof.t, prof.zr, tv);
+        if (!started) { ctx.moveTo(tToPx(tv), roadYToPx(zrVal)); started = true; }
+        else ctx.lineTo(tToPx(tv), roadYToPx(zrVal));
+      }
+      ctx.stroke();
+
+      // Trailing path of Sprung Body Zs(t)
+      ctx.strokeStyle = "#93c5fd"; ctx.lineWidth = 1.6; ctx.beginPath();
+      let trStarted = false;
+      for (let tv = Math.max(0, winLeft); tv <= tCur; tv += 0.01) {
+        const zsVal = interpolateAt(prof.t, prof.zs, tv);
+        const sy = bodyBottomPx(zsVal) - bodyH / 2;
+        if (!trStarted) { ctx.moveTo(tToPx(tv), sy); trStarted = true; }
+        else ctx.lineTo(tToPx(tv), sy);
+      }
+      ctx.stroke();
+
+      const zrNow = interpolateAt(prof.t, prof.zr, tCur);
+      const zuNow = interpolateAt(prof.t, prof.zu, tCur);
+      const zsNow = interpolateAt(prof.t, prof.zs, tCur);
+      const pxVeh = tToPx(tCur);
+      const pyRoad = roadYToPx(zrNow);
+      const pyWheelBot = wheelBottomPx(zuNow);
+      const pyWheelTop = pyWheelBot - wheelH;
+      const pyBodyBot = bodyBottomPx(zsNow);
+
+      // Contact dot & tyre spring Ku
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath(); ctx.arc(pxVeh, pyRoad, 3.6, 0, Math.PI * 2); ctx.fill();
+      drawSpring(ctx, pxVeh, pyRoad, pyWheelBot, "#475569", 4, 6);
+
+      // Unsprung wheel mass Mu
+      ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(pxVeh, (pyWheelBot + pyWheelTop) / 2, 18, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = "#64748b"; ctx.strokeStyle = "#334155"; ctx.lineWidth = 1.2;
+      ctx.fillRect(pxVeh - wheelW / 2, pyWheelTop, wheelW, wheelH);
+      ctx.strokeRect(pxVeh - wheelW / 2, pyWheelTop, wheelW, wheelH);
+
+      // Suspension spring Ks & damper Cs
+      drawSpring(ctx, pxVeh - 15, pyWheelTop, pyBodyBot, "#e04f3d", 6, 7);
+      drawDamper(ctx, pxVeh + 15, pyWheelTop, pyBodyBot, suspRestPx);
+
+      // Sprung body mass Ms
+      ctx.fillStyle = "#f2cf43"; ctx.strokeStyle = "#d4a817"; ctx.lineWidth = 1.3;
+      ctx.fillRect(pxVeh - bodyW / 2, pyBodyBot - bodyH, bodyW, bodyH);
+      ctx.strokeRect(pxVeh - bodyW / 2, pyBodyBot - bodyH, bodyW, bodyH);
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath(); ctx.arc(pxVeh, pyBodyBot - bodyH / 2, 3.2, 0, Math.PI * 2); ctx.fill();
+
+      ctx.restore();
+
+      ctx.fillStyle = "#64748b"; ctx.font = "11px sans-serif"; ctx.textAlign = "center";
+      for (let tv = firstTick; tv <= winRight - 0.05; tv += 0.5) {
+        const tx = tToPx(tv);
+        if (tx >= px0 + 8 && tx <= px0 + pw - 8) {
+          ctx.fillText(Math.abs(tv) < 1e-6 ? "0" : tv.toFixed(1).replace(/\.0$/, ""), tx, py0 + ph + 14);
+        }
+      }
+    }
+
+    function drawAnimationFrame() {
+      if (!state.data || state.activeTab !== "tab4") return;
+      const { ctx, w, h } = setupCanvas(el("animCanvas"));
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, w, h);
+
+      const p = state.data.params;
+      let maxTravel = 0.04, maxZ = 2 * p.amp;
+      for (const k of ["rough_bump", "single_bump", "multi_bump", "step", "continuous"]) {
+        const prof = state.data.profiles[k];
+        for (let i = 0; i < prof.zs.length; i++) {
+          maxTravel = Math.max(maxTravel, Math.abs(prof.y1[i]), Math.abs(prof.y2[i]));
+          maxZ = Math.max(maxZ, prof.zs[i], prof.zu[i], prof.zr[i]);
+        }
+      }
+
+      const topY = 6, availH = h - topY - 4;
+      const titles = {
+        rough_bump: "Rough Road + Bump (0–7s)",
+        step: "Step Curb",
+        single_bump: "Single Bump",
+        multi_bump: `Multi-Bump (${p.numBumps}×)`,
+        continuous: "Continuous Sine",
+      };
+
+      if (state.viewMode === "all") {
+        const cellW = w / 2, cellH = availH / 2, ph = cellH - 46;
+        const pxPerMeter = Math.min((ph * 0.22) / Math.max(maxZ, 0.05), (ph * 0.22) / Math.max(maxTravel, 0.04));
+        drawSubplot(ctx, { x: 4, y: topY, w: cellW - 8, h: cellH }, "step", "1. " + titles.step, pxPerMeter);
+        drawSubplot(ctx, { x: cellW + 4, y: topY, w: cellW - 8, h: cellH }, "single_bump", "2. " + titles.single_bump, pxPerMeter);
+        drawSubplot(ctx, { x: 4, y: topY + cellH, w: cellW - 8, h: cellH }, "multi_bump", "3. " + titles.multi_bump, pxPerMeter);
+        drawSubplot(ctx, { x: cellW + 4, y: topY + cellH, w: cellW - 8, h: cellH }, "continuous", "4. " + titles.continuous, pxPerMeter);
+      } else {
+        const ph = availH - 46;
+        const pxPerMeter = Math.min((ph * 0.24) / Math.max(maxZ, 0.05), (ph * 0.23) / Math.max(maxTravel, 0.04));
+        drawSubplot(ctx, { x: 8, y: topY, w: w - 16, h: availH }, state.viewMode, titles[state.viewMode], pxPerMeter);
+      }
+    }
+
+    function renderActiveTab() {
+      if (!state.data) return;
+      if (state.activeTab === "tab1") {
+        drawSchematic();
+        drawPoleZeroMap();
+        drawBodePlot();
+      } else if (state.activeTab === "tab2") {
+        drawUnitStepChart();
+        drawUnitImpulseChart();
+      } else if (state.activeTab === "tab3") {
+        drawStepStudyChart();
+        drawRoughCompareChart();
+        drawTradeoffChart();
+      } else if (state.activeTab === "tab4") {
+        drawAnimationFrame();
+      }
+    }
+
+    // ---------- EVENT WIRING & LOOP ----------
+    function syncPair(rangeId, numId, onChange) {
+      const r = el(rangeId), n = el(numId);
+      r.addEventListener("input", () => { n.value = r.value; onChange(); });
+      n.addEventListener("change", () => { r.value = n.value; onChange(); });
+    }
+
+    function scheduleAnalyze() {
+      clearTimeout(state.debounceTimer);
+      state.debounceTimer = setTimeout(runFullAnalysis, 35);
+    }
+
+    syncPair("msRange", "msNum", scheduleAnalyze);
+    syncPair("muRange", "muNum", scheduleAnalyze);
+    syncPair("ksRange", "ksNum", scheduleAnalyze);
+    syncPair("csRange", "csNum", scheduleAnalyze);
+    syncPair("kuRange", "kuNum", scheduleAnalyze);
+    syncPair("ampRange", "ampNum", scheduleAnalyze);
+    syncPair("roughRange", "roughNum", scheduleAnalyze);
+    syncPair("freqRange", "freqNum", scheduleAnalyze);
+    syncPair("bumpsRange", "bumpsNum", scheduleAnalyze);
+
+    el("btnMathTF").addEventListener("click", () => {
+      el("mathTFBlock").style.display = "block";
+      el("mathSSBlock").style.display = "none";
+      el("btnMathTF").classList.add("pill-active");
+      el("btnMathSS").classList.remove("pill-active");
+    });
+    el("btnMathSS").addEventListener("click", () => {
+      el("mathTFBlock").style.display = "none";
+      el("mathSSBlock").style.display = "block";
+      el("btnMathSS").classList.add("pill-active");
+      el("btnMathTF").classList.remove("pill-active");
+    });
+
+    el("pzZoomSel").addEventListener("change", () => { if (state.data) drawPoleZeroMap(); });
+    el("tab2StepType").addEventListener("change", () => { if (state.data) { updateReadouts(); renderActiveTab(); } });
+
+    document.querySelectorAll(".zeta-preset").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const Ms = parseFloat(el("msNum").value) || 300;
+        const Ks = parseFloat(el("ksNum").value) || 16000;
+        const newCs = Math.round(parseFloat(btn.dataset.zeta) * 2 * Math.sqrt(Ks * Ms));
+        el("csNum").value = newCs;
+        el("csRange").value = Math.min(8000, newCs);
+        scheduleAnalyze();
+      });
+    });
+
+    el("btnResonance").addEventListener("click", () => {
+      const fs = state.data ? state.data.params.fsMode : 1.16;
+      el("freqNum").value = fs.toFixed(2);
+      el("freqRange").value = Math.min(12.0, fs).toFixed(2);
+      scheduleAnalyze();
+    });
+
+    el("btnResetDefaults").addEventListener("click", () => {
+      el("msNum").value = el("msRange").value = 300;
+      el("muNum").value = el("muRange").value = 40;
+      el("ksNum").value = el("ksRange").value = 16000;
+      el("csNum").value = el("csRange").value = 1534;
+      el("kuNum").value = el("kuRange").value = 190000;
+      el("ampNum").value = el("ampRange").value = 0.0425;
+      el("roughNum").value = el("roughRange").value = 1.2;
+      el("freqNum").value = el("freqRange").value = 1.16;
+      el("bumpsNum").value = el("bumpsRange").value = 3;
+      state.tCur = 0;
+      scheduleAnalyze();
+    });
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        state.activeTab = btn.dataset.tab;
+        el(state.activeTab).classList.add("active");
+        renderActiveTab();
+      });
+    });
+
+    el("btnPlayPause").addEventListener("click", () => {
+      state.playing = !state.playing;
+      el("btnPlayPause").textContent = state.playing ? "Pause" : "Play";
+    });
+    el("btnRestart").addEventListener("click", () => {
+      state.tCur = 0.0; state.playing = true; el("btnPlayPause").textContent = "Pause";
+      drawAnimationFrame();
+    });
+    el("speedSel").addEventListener("change", () => { state.speed = parseFloat(el("speedSel").value); });
+    el("viewModeSel").addEventListener("change", () => {
+      state.viewMode = el("viewModeSel").value;
+      state.tCur = 0.0;
+      if (state.data) { updateReadouts(); drawAnimationFrame(); }
+    });
+    el("timeScrub").addEventListener("input", () => {
+      state.playing = false; el("btnPlayPause").textContent = "Play";
+      state.tCur = parseFloat(el("timeScrub").value);
+      el("curTimeTxt").textContent = state.tCur.toFixed(2);
+      drawAnimationFrame();
+    });
+
+    el("tradeoffCanvas").addEventListener("mousemove", (e) => {
+      if (!state.data) return;
+      const rect = e.target.getBoundingClientRect();
+      const padL = 52, padR = 52, pw = rect.width - padL - padR;
+      const xRel = (e.clientX - rect.left - padL) / pw;
+      const zArr = state.data.study.sweep.zeta;
+      state.hoverTradeoffIdx = (xRel >= 0 && xRel <= 1)
+        ? Math.min(zArr.length - 1, Math.max(0, Math.round(xRel * (zArr.length - 1))))
+        : null;
+      drawTradeoffChart();
+    });
+    el("tradeoffCanvas").addEventListener("mouseleave", () => {
+      state.hoverTradeoffIdx = null;
+      if (state.data) drawTradeoffChart();
+    });
+
+    function tick(ts) {
+      if (state.lastFrameTs === null) state.lastFrameTs = ts;
+      const dtReal = Math.min(0.05, (ts - state.lastFrameTs) / 1000.0);
+      state.lastFrameTs = ts;
+
+      if (state.data && state.playing && state.activeTab === "tab4") {
+        const dur = state.viewMode === "rough_bump" ? 7.0 : 4.5;
+        state.tCur += dtReal * state.speed;
+        if (state.tCur > dur) state.tCur = 0.0;
+        el("timeScrub").value = state.tCur.toFixed(2);
+        el("curTimeTxt").textContent = state.tCur.toFixed(2);
+        drawAnimationFrame();
+      }
+      requestAnimationFrame(tick);
+    }
+
+    window.addEventListener("resize", renderActiveTab);
+
+    window.addEventListener("DOMContentLoaded", () => {
+      renderStaticTex();
+      runFullAnalysis();
+      requestAnimationFrame(tick);
+    });
+  </script>
+</body>
+</html>
